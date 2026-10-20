@@ -2,7 +2,7 @@ import * as _appmod from "../../scripts/app.js";
 const { app } = _appmod;
 import { api } from "../../scripts/api.js";
 import { POST_FX, LENS_PRESETS, snapStep } from "./rednode_ws_tables.js";
-import { postWrite, postRender, readCfg, writeCfg, render } from "./rednode_workspace.js";
+import { postWrite, postRender, postRead, readCfg, writeCfg, render } from "./rednode_workspace.js";
 
 // The Post tab: the grading chain's whole panel.
 //
@@ -594,7 +594,7 @@ function lookCell(node, cfg, preset) {
     if (d.error) throw new Error(d.error);
     cfg.post = d.config || {};
     postWrite(node);
-    node._rnCfg = readCfg(node);                    // re-normalise the applied look
+    node._rnCfg = postRead(node);                   // re-normalise the applied look, the host's own way
     postRender(node);
   };
   cell.onclick = () => applyLook().catch((e) => {

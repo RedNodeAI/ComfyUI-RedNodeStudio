@@ -106,6 +106,7 @@ function build(node) {
   // whether it is living in the workspace's tab strip or on this node
   node._rnPostWrite = writeCfg;
   node._rnPostRender = render;
+  node._rnPostRead = readCfg;
 
   const wrap = document.createElement("div");
   wrap.className = "rn-ws-wrap";

@@ -6520,6 +6520,9 @@ export const postWrite = (node) => {
   return (node._rnPostWrite || writeCfg)(node);
 };
 export const postRender = (node) => (node._rnPostRender || render)(node);
+// a host that keeps the post config inside a bigger one (the Post FX node, the Video Studio's Grade) re-reads it its
+// own way; the Workspace's reader on another node's config made a whole Workspace config out of it
+export const postRead = (node) => (node._rnPostRead || readCfg)(node);
 
 
 
