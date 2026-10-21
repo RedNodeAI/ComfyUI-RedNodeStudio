@@ -1691,6 +1691,25 @@ try:
         print(f"[RedNode Save] keeper (from the result pane): {rel}", flush=True)
         return web.json_response({"path": path, "rel": rel})
 
+    @PromptServer.instance.routes.get("/rednode/output_path")
+    async def _rednode_output_path(request):
+        """The folder a save lands in as the file system knows it: output's real location (a junction resolved, the
+        drive included) plus the folder, for the panel's Copy Folder button. A climb above output is refused; a
+        folder not made yet is given as it will be."""
+        rel = str(request.query.get("folder") or "").replace("\\", "/").strip("/")
+        out_dir = os.path.abspath(folder_paths.get_output_directory())
+        joined = os.path.normpath(os.path.join(out_dir, *[part for part in rel.split("/") if part]))
+        if os.path.commonpath([os.path.normcase(out_dir), os.path.normcase(joined)]) != os.path.normcase(out_dir):
+            return web.json_response({"error": "Not under output."}, status=400)
+        head, tail = joined, []
+        while head and not os.path.exists(head):
+            head, last = os.path.split(head)
+            if not last:
+                break
+            tail.insert(0, last)
+        real = os.path.join(os.path.realpath(head), *tail) if head else joined
+        return web.json_response({"path": real, "exists": os.path.isdir(joined)})
+
     @PromptServer.instance.routes.get("/rednode/save_folders")
     async def _rednode_save_folders(request):
         """Folders that already exist under output, for the picker.

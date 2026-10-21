@@ -846,6 +846,37 @@ function render(node) {
   preview.className = "rn-sv-preview";
   node._rnSavePreview = preview;
   wrap.appendChild(preview);
+  // Copy Folder: the folder these settings save into as a full path, drive and all (the server resolves output's
+  // junction), on the clipboard; shown in a prompt where the clipboard is not allowed (a plain http address)
+  const copyRow = document.createElement("div");
+  copyRow.className = "rn-sv-row";
+  const copy = document.createElement("button");
+  copy.className = "rn-sv-btn";
+  copy.style.cssText = "width:auto;padding:0 10px;flex:none";
+  copy.textContent = "Copy Folder";
+  copy.title = "Copies the folder these settings save into, as a full path with the drive and the real location behind "
+    + "output's link. Paste it into Explorer's address bar.";
+  copy.onclick = async () => {
+    const { folder } = previewPath(node._rnSaveCfg);
+    try {
+      const r = await api.fetchApi(`/rednode/output_path?folder=${encodeURIComponent(folder)}`);
+      const d = await r.json();
+      if (!r.ok || d.error) throw new Error(d.error || `(${r.status})`);
+      try {
+        await navigator.clipboard.writeText(d.path);
+        copy.textContent = d.exists ? "Copied" : "Copied (Not Made Yet)";
+      } catch (e) {
+        window.prompt("Copy the folder path", d.path);
+        copy.textContent = "Copy Folder";
+        return;
+      }
+    } catch (e) {
+      copy.textContent = "Not Copied: " + (e.message || e);
+    }
+    setTimeout(() => { copy.textContent = "Copy Folder"; }, 2000);
+  };
+  copyRow.appendChild(copy);
+  wrap.appendChild(copyRow);
   paint(node);
 
   const where = section("Where");
