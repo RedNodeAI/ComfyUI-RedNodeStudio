@@ -44,18 +44,43 @@ from ..edit.paint_render import _bbox, _encode_text, _workspace_cfg, grow_to_asp
     region_aspect
 
 
-def _moss_edit_encode(clip, vae, text, picture, fmt):
+MOSS_REF_PX = 512       # the long side the multi-reference edit LoRA saw its references at
+
+
+def _moss_refs(extra, px=MOSS_REF_PX):
+    """The Moodboard pictures as edit references: a batch or a list of [1, H, W, C] tensors, each one RGB and at most
+    px on its long side (bigger references make the edit LoRA paste rather than borrow), three at most, since the
+    LoRA reads four pictures with the pass's own as the first."""
+    if extra is None:
+        return []
+    pics = list(extra) if isinstance(extra, (list, tuple)) else [extra[i:i + 1] for i in range(int(extra.shape[0]))]
+    out = []
+    for p in pics[:3]:
+        p = p[:, :, :, :3]
+        side = max(int(p.shape[1]), int(p.shape[2]))
+        if side > px:
+            f = px / float(side)
+            p = F.interpolate(p.permute(0, 3, 1, 2), size=(max(16, int(round(p.shape[1] * f))), max(16, int(round(p.shape[2] * f)))),
+                              mode="bilinear", align_corners=False, antialias=True).permute(0, 2, 3, 1).clamp(0, 1)
+        out.append(p)
+    return out
+
+
+def _moss_edit_encode(clip, vae, text, picture, fmt, extra=None):
     """The pass's picture as the reference of a MOSS-Image edit: core's TextEncodeMOSSImageEdit with the layout the
     edit LoRA was trained with. The text encoder sees the picture and the VAE encodes it as the reference latent;
-    the sampler then redraws from noise. A layout this ComfyUI does not know falls back to ai-toolkit's."""
+    the sampler then redraws from noise. extra: more references (the Moodboard's pictures), image_2 onward, the
+    way the multi-reference LoRA reads "image 2". A layout this ComfyUI does not know falls back to ai-toolkit's."""
     from comfy_extras.nodes_moss_image import TextEncodeMOSSImageEdit, EDIT_FORMATS
     if fmt not in EDIT_FORMATS:
         print("[RedNode Detailer] MOSS edit layout %r is not one this ComfyUI knows (%s); ai-toolkit is used"
               % (fmt, ", ".join(EDIT_FORMATS)), flush=True)
         fmt = "ai-toolkit"
     # the node's pictures arrive as its autogrow dict, image_1, image_2 ... in name order
-    out = TextEncodeMOSSImageEdit.execute(clip=clip, prompt=text, vae=vae, edit_format=fmt,
-                                          images={"image_1": picture[:, :, :, :3]})
+    images = {"image_1": picture[:, :, :, :3]}
+    for k, ref in enumerate(_moss_refs(extra)):
+        images["image_%d" % (k + 2)] = ref
+    out = TextEncodeMOSSImageEdit.execute(clip=clip, prompt=text, vae=vae, edit_format=fmt, images=images)
     return (getattr(out, "result", None) or getattr(out, "args", None) or out)[0]
 
 
@@ -1571,7 +1596,9 @@ class RedNodeStudioDetailer:
             refs_wanted = (s["use_subject"] or s["use_scene"]
                            or s["use_moodboard"] or s["use_picture"])
             rig_is_krea2 = rig.get("clip_type") == "krea2" and not rig.get("plain_encode")
-            if refs_wanted and not rig_is_krea2:
+            # the Moodboard rides a MOSS edit pass as its extra references (image 2 onward); the other toggles stay Krea 2's
+            moss_mood = bool(edit_fmt and rig_is_moss and s["use_moodboard"])
+            if refs_wanted and not rig_is_krea2 and not moss_mood:
                 _say("references are Krea 2 conditioning and "
                      "rig %r is not a Krea 2 rig; encoding plain text"
                      % (rig_name or "(active)"))
@@ -1591,7 +1618,10 @@ class RedNodeStudioDetailer:
             def _encode(picture=None):
                 if edit_fmt and picture is not None:
                     try:
-                        return (_moss_edit_encode(clip, vae, text, picture, edit_fmt),
+                        extra = self._tab_tensor(ws_cfg, "moodboard", multi=True) if moss_mood else None
+                        if moss_mood and extra is None:
+                            _say("Mood is on but the Moodboard tab has no pictures selected; the edit runs on the picture alone")
+                        return (_moss_edit_encode(clip, vae, text, picture, edit_fmt, extra),
                                 _encode_text(clip, s["negative"]))
                     except Exception as exc:
                         import traceback
@@ -1675,7 +1705,7 @@ class RedNodeStudioDetailer:
                             "%.2f" % (tag, rig_name, steps, window, cfg_v,
                                       sampler, scheduler, sr["denoise"]))
                     if edit_fmt:
-                        line += ", MOSS edit (%s)" % edit_fmt
+                        line += ", MOSS edit (%s)%s" % (edit_fmt, ", the Moodboard as references" if moss_mood else "")
                     if abs(sr["scale"] - 1.0) >= 1e-3:
                         line += ", scale %.2f to %d x %d" % (
                             sr["scale"], out.shape[2], out.shape[1])

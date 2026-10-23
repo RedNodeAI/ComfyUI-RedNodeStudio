@@ -93,6 +93,16 @@ const PREMADES = {
     { type: "sampler", on: true, rig: "", steps: 0, denoise: 1.0, loras: false, crop_res: 1024,
       edit: "ai-toolkit", lora: "", lora_strength: 0.8, prompt: "" },
   ],
+  // Style from the Moodboard on MOSS-Image (2026-10-23): one edit pass, the picture as image 1 and the Moodboard
+  // tab's pictures as image 2 onward, the multi-reference edit LoRA at 1.0 (its author's numbers: 30 steps, CFG 4,
+  // euler / simple, references at 512 px). An experiment: the LoRA was trained for instruction edits, and whether a
+  // style carries over is a render test
+  "Style from the Moodboard (MOSS edit)": [
+    { type: "sampler", on: true, rig: "", steps: 30, cfg: 4, sampler: "euler", scheduler: "simple", denoise: 1.0,
+      loras: false, crop_res: 1024, edit: "Moss-Image-Edit", use_moodboard: true,
+      lora: "MOSS/moss_image_edit_lora_bf16.safetensors", lora_strength: 1.0,
+      prompt: "Redraw image 1 in the style of image 2, keeping the subject, the pose and the composition of image 1." },
+  ],
   "Shrink and regrow": [
     { type: "sampler", on: true, rig: "", denoise: 0.35, scale: 0.5, prompt: "" },
     { type: "sampler", on: true, rig: "", denoise: 0.2, scale: 2.0, prompt: "" },
