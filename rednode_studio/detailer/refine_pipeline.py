@@ -53,8 +53,9 @@ def _moss_edit_encode(clip, vae, text, picture, fmt):
         print("[RedNode Detailer] MOSS edit layout %r is not one this ComfyUI knows (%s); ai-toolkit is used"
               % (fmt, ", ".join(EDIT_FORMATS)), flush=True)
         fmt = "ai-toolkit"
+    # the node's pictures arrive as its autogrow dict, image_1, image_2 ... in name order
     out = TextEncodeMOSSImageEdit.execute(clip=clip, prompt=text, vae=vae, edit_format=fmt,
-                                          images=[picture[:, :, :, :3]])
+                                          images={"image_1": picture[:, :, :, :3]})
     return (getattr(out, "result", None) or getattr(out, "args", None) or out)[0]
 
 
