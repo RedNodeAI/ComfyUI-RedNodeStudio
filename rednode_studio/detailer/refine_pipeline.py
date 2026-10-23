@@ -1596,6 +1596,14 @@ class RedNodeStudioDetailer:
             refs_wanted = (s["use_subject"] or s["use_scene"]
                            or s["use_moodboard"] or s["use_picture"])
             rig_is_krea2 = rig.get("clip_type") == "krea2" and not rig.get("plain_encode")
+            # MOSS EDIT: the picture as it arrives is the edit reference on a MOSS-Image rig; on any other rig the
+            # choice is ignored with a note, the same rule the Krea 2 references follow
+            rig_is_moss = rig.get("clip_type") == "moss_image"
+            edit_fmt = str(s.get("edit") or "")
+            if edit_fmt and not rig_is_moss:
+                _say("MOSS edit is MOSS-Image conditioning and rig %r is not a MOSS-Image rig; encoding plain text"
+                     % (rig_name or "(active)"))
+                edit_fmt = ""
             # the Moodboard rides a MOSS edit pass as its extra references (image 2 onward); the other toggles stay Krea 2's
             moss_mood = bool(edit_fmt and rig_is_moss and s["use_moodboard"])
             if refs_wanted and not rig_is_krea2 and not moss_mood:
@@ -1605,14 +1613,6 @@ class RedNodeStudioDetailer:
             # PICTURE makes the encode depend on what the pass is looking at
             # (the frame for a sampler pass, the crop for a detailer), so the
             # encode is a function and runs where the picture is known.
-            # MOSS EDIT: the picture as it arrives is the edit reference on a MOSS-Image rig; on any other rig the
-            # choice is ignored with a note, the same rule the Krea 2 references follow
-            rig_is_moss = rig.get("clip_type") == "moss_image"
-            edit_fmt = str(s.get("edit") or "")
-            if edit_fmt and not rig_is_moss:
-                _say("MOSS edit is MOSS-Image conditioning and rig %r is not a MOSS-Image rig; encoding plain text"
-                     % (rig_name or "(active)"))
-                edit_fmt = ""
             use_picture = (s["use_picture"] and rig_is_krea2) or bool(edit_fmt)
 
             def _encode(picture=None):
