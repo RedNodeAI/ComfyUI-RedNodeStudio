@@ -1593,6 +1593,8 @@ class RedNodeStudioDetailer:
                         return (_moss_edit_encode(clip, vae, text, picture, edit_fmt),
                                 _encode_text(clip, s["negative"]))
                     except Exception as exc:
+                        import traceback
+                        print("[RedNode Detailer] MOSS edit encode traceback: " + traceback.format_exc(), flush=True)
                         _say("MOSS edit encode failed, plain text instead: %s" % exc)
                 if refs_wanted and rig_is_krea2:
                     try:
