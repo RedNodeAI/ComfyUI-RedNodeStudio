@@ -44,6 +44,20 @@ from ..edit.paint_render import _bbox, _encode_text, _workspace_cfg, grow_to_asp
     region_aspect
 
 
+def _moss_edit_encode(clip, vae, text, picture, fmt):
+    """The pass's picture as the reference of a MOSS-Image edit: core's TextEncodeMOSSImageEdit with the layout the
+    edit LoRA was trained with. The text encoder sees the picture and the VAE encodes it as the reference latent;
+    the sampler then redraws from noise. A layout this ComfyUI does not know falls back to ai-toolkit's."""
+    from comfy_extras.nodes_moss_image import TextEncodeMOSSImageEdit, EDIT_FORMATS
+    if fmt not in EDIT_FORMATS:
+        print("[RedNode Detailer] MOSS edit layout %r is not one this ComfyUI knows (%s); ai-toolkit is used"
+              % (fmt, ", ".join(EDIT_FORMATS)), flush=True)
+        fmt = "ai-toolkit"
+    out = TextEncodeMOSSImageEdit.execute(clip=clip, prompt=text, vae=vae, edit_format=fmt,
+                                          images=[picture[:, :, :, :3]])
+    return (getattr(out, "result", None) or getattr(out, "args", None) or out)[0]
+
+
 def parse_pipeline(config_json):
     """The stage list, normalised. Unknown kinds are dropped, values clamped.
 
@@ -161,6 +175,8 @@ def parse_pipeline(config_json):
             # first, the Subject second, the order the Studio already keeps).
             # Wins over the Scene tab when both are on. Off by default.
             "use_picture": bool(s.get("use_picture")),
+            # MOSS edit: the layout the pass's edit LoRA was trained with (core's edit encoder names them); "" = off
+            "edit": str(s.get("edit") or "")[:40],
             # A LoRA only THIS pass loads, model side, on top of the stack (or
             # of the raw rig): the swap file lives here, never on the main
             # render. "" / "None" = nothing.
@@ -1561,9 +1577,23 @@ class RedNodeStudioDetailer:
             # PICTURE makes the encode depend on what the pass is looking at
             # (the frame for a sampler pass, the crop for a detailer), so the
             # encode is a function and runs where the picture is known.
-            use_picture = s["use_picture"] and rig_is_krea2
+            # MOSS EDIT: the picture as it arrives is the edit reference on a MOSS-Image rig; on any other rig the
+            # choice is ignored with a note, the same rule the Krea 2 references follow
+            rig_is_moss = rig.get("clip_type") == "moss_image"
+            edit_fmt = str(s.get("edit") or "")
+            if edit_fmt and not rig_is_moss:
+                _say("MOSS edit is MOSS-Image conditioning and rig %r is not a MOSS-Image rig; encoding plain text"
+                     % (rig_name or "(active)"))
+                edit_fmt = ""
+            use_picture = (s["use_picture"] and rig_is_krea2) or bool(edit_fmt)
 
             def _encode(picture=None):
+                if edit_fmt and picture is not None:
+                    try:
+                        return (_moss_edit_encode(clip, vae, text, picture, edit_fmt),
+                                _encode_text(clip, s["negative"]))
+                    except Exception as exc:
+                        _say("MOSS edit encode failed, plain text instead: %s" % exc)
                 if refs_wanted and rig_is_krea2:
                     try:
                         from ..krea2.rednode import Krea2RedNode, PRESETS as _PRESETS, \
@@ -1641,6 +1671,8 @@ class RedNodeStudioDetailer:
                     line = ("%s: rig %r, %d steps%s, cfg %.1f, %s/%s, denoise "
                             "%.2f" % (tag, rig_name, steps, window, cfg_v,
                                       sampler, scheduler, sr["denoise"]))
+                    if edit_fmt:
+                        line += ", MOSS edit (%s)" % edit_fmt
                     if abs(sr["scale"] - 1.0) >= 1e-3:
                         line += ", scale %.2f to %d x %d" % (
                             sr["scale"], out.shape[2], out.shape[1])

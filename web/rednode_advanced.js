@@ -84,6 +84,15 @@ const PREMADES = {
       use_subject: true, use_picture: true, lora: "", lora_strength: 1.0,
       prompt: "body_swap: replace the person with the reference person." },
   ],
+  // Anime to real on MOSS-Image (the edit workflow in the 2026-10-23 study): a reader pass tags the
+  // picture for the words, then one whole-frame edit pass on a MOSS-Image rig, the picture as the edit
+  // reference, denoise 1, the A2R edit LoRA picked on the card (names are per machine), working at
+  // 1024 on the long edge like the author's graph
+  "Anime to real (MOSS edit)": [
+    { type: "reader", on: true, prompt: "", reader_mode: "", reader_first: false },
+    { type: "sampler", on: true, rig: "", steps: 0, denoise: 1.0, loras: false, crop_res: 1024,
+      edit: "ai-toolkit", lora: "", lora_strength: 0.8, prompt: "" },
+  ],
   "Shrink and regrow": [
     { type: "sampler", on: true, rig: "", denoise: 0.35, scale: 0.5, prompt: "" },
     { type: "sampler", on: true, rig: "", denoise: 0.2, scale: 2.0, prompt: "" },
@@ -1496,6 +1505,7 @@ function buildPanel(node, hostEl = null) {
           + ((s.scale ?? 1) !== 1 ? " \u00b7 scale " + s.scale : "")
           + (s.loras === false ? " \u00b7 raw" : (s.lora_set ? " \u00b7 " + s.lora_set : ""))
           + ((s.use_subject || s.use_scene || s.use_moodboard || s.use_picture) ? " \u00b7 refs" : "")
+          + (s.edit ? " \u00b7 MOSS edit" : "")
           + (s.lora && s.lora !== "None" ? " \u00b7 " + s.lora.replace(/\.safetensors$/i, "") : "")
           + ((s.repeat || 1) > 1 ? " \u00b7 \u00d7" + s.repeat
              + ((s.pass_custom || s.scale_custom) ? " per round" : "") : "")
@@ -2133,6 +2143,29 @@ function buildPanel(node, hostEl = null) {
               + "two-reference edit LoRA. With Subject on, that is the BFS "
               + "head/body swap order: base first, the Subject second. Wins over "
               + "Scene when both are on."));
+        // MOSS EDIT: on a MOSS-Image rig the picture as it arrives goes through core's edit
+        // encoder as the reference, in the layout the pass's edit LoRA was trained with, and
+        // the pass redraws it from noise: denoise 1 is the number for it
+        const esel = document.createElement("select");
+        for (const [v, l] of [["", "Off"], ["ai-toolkit", "MOSS edit (ai-toolkit)"],
+                              ["ai-toolkit (kv_cache off)", "MOSS edit (ai-toolkit, no kv cache)"],
+                              ["Moss-Image-Edit", "MOSS edit (Moss-Image-Edit)"]]) {
+          const o = document.createElement("option");
+          o.value = v; o.textContent = l; o.selected = (s.edit || "") === v;
+          esel.appendChild(o);
+        }
+        esel.title = "MOSS-Image rigs only: the picture as it arrives is the edit reference and the pass "
+          + "redraws it from noise, so set denoise 1. Pick the layout the edit LoRA was trained with: "
+          + "ai-toolkit's MOSS-Image Edit Training (kv_cache on, or off), or Moss-Image-Edit.";
+        esel.onchange = () => { s.edit = esel.value; writeCfg(node, d); render(); };
+        bottom.append(lab("Edit"), esel);
+        if (s.edit && Number(s.denoise ?? 1) < 1) {
+          const ew = document.createElement("div");
+          ew.className = "hint";
+          ew.textContent = "MOSS edit redraws from noise: denoise " + Number(s.denoise).toFixed(2)
+            + " keeps most of the old picture. 1.00 is the number for an edit pass.";
+          bottom.append(ew);
+        }
         // the pass LoRA: a searchable picker, the pack's own (a native select is
         // unusable at a few hundred files - the LoRA Stack learned that first)
         const lp = document.createElement("input");
