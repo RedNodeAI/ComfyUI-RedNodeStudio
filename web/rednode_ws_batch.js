@@ -249,7 +249,8 @@ export async function runBatch(node, key, opts = {}, only) {
 }
 
 const viewUrl = (name) => {
-  const at = String(name).lastIndexOf("/");
+  name = String(name).replace(/\\/g, "/");      // a backslashed name keeps its subfolder
+  const at = name.lastIndexOf("/");
   const q = new URLSearchParams({
     filename: at < 0 ? name : name.slice(at + 1),
     subfolder: at < 0 ? "" : name.slice(0, at),
@@ -260,7 +261,8 @@ const viewUrl = (name) => {
 // the same picture resized server side (/rednode/thumb): a strip of tiles pointed at the originals decoded
 // every full file, and a folder of big photographs made the whole panel lag
 const thumbUrl = (name, px) => {
-  const at = String(name).lastIndexOf("/");
+  name = String(name).replace(/\\/g, "/");      // a backslashed name keeps its subfolder
+  const at = name.lastIndexOf("/");
   const q = new URLSearchParams({
     filename: at < 0 ? name : name.slice(at + 1),
     subfolder: at < 0 ? "" : name.slice(0, at),

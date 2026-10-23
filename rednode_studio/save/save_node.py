@@ -1699,7 +1699,11 @@ try:
         rel = str(request.query.get("folder") or "").replace("\\", "/").strip("/")
         out_dir = os.path.abspath(folder_paths.get_output_directory())
         joined = os.path.normpath(os.path.join(out_dir, *[part for part in rel.split("/") if part]))
-        if os.path.commonpath([os.path.normcase(out_dir), os.path.normcase(joined)]) != os.path.normcase(out_dir):
+        try:
+            under = os.path.commonpath([os.path.normcase(out_dir), os.path.normcase(joined)]) == os.path.normcase(out_dir)
+        except ValueError:      # a drive letter in the folder: another drive, or a drive-relative path
+            under = False
+        if not under:
             return web.json_response({"error": "Not under output."}, status=400)
         head, tail = joined, []
         while head and not os.path.exists(head):

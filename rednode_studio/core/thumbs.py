@@ -43,7 +43,10 @@ def _resolve(filename, kind, subfolder):
         return None
     if subfolder:
         full = os.path.join(out_dir, subfolder)
-        if os.path.commonpath((os.path.abspath(full), out_dir)) != out_dir:
+        try:
+            if os.path.commonpath((os.path.abspath(full), out_dir)) != out_dir:
+                return None
+        except ValueError:      # a subfolder on another drive: commonpath raises rather than mismatching
             return None
         out_dir = full
     path = os.path.join(out_dir, os.path.basename(filename))
