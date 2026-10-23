@@ -1615,6 +1615,11 @@ const MULTI_TAB_IDS = ["moodboard", "moss_mood", ...TEXT_TAB_IDS];
 const MOSS_MOOD_LORA = "MOSS/moss_image_edit_lora_bf16.safetensors";
 const MOSS_MOOD_LEAD = "Draw a new picture in the style of {images}. ";
 const MOSS_MOOD_REFS = 4;
+// PINNED (2026-10-23): off in the shipped pack, on where web/rednode_local_moss_mood.js (gitignored) sets
+// window.rnMossMoodboard; the server's local/moss_moodboard.py is the other half. Without the flag the sub-tab,
+// its right-click target and its light are not there.
+const mossMoodOn = () => !!(globalThis.window && globalThis.window.rnMossMoodboard);
+const identitySubs = () => IDENTITY_SUBS.filter((s) => s.id !== "moss_mood" || mossMoodOn());
 export const AUTO_TAB_IDS = ["subject", "scene", "moodboard", "i2i", "ai", ...TEXT_TAB_IDS];
 // INJECT INTO, stored as "follow the rig" rather than as a row's name, so the
 // choice still points at the right words after the rig is switched. Resolved by
@@ -3372,6 +3377,7 @@ function openGalleryMenu(node, tabName, entry, ev) {
     }
   }
   for (const [target, label] of SEND_TARGETS) {
+    if (target === "moss_mood" && !mossMoodOn()) continue;       // pinned, local-only
     if (target === tabName) continue;
     const dup = node._rnCfg.tabs[target === "subject_person" ? "subject" : target]
       ?.images.includes(entry);
@@ -14879,7 +14885,7 @@ function railSubRows(node, cfg, tab) {
                   : id === "save" ? !!cfg.save_on : null));
   } else if (tab === "identity") {
     const at = node._rnIdSub || props.rn_identity_sub || "subject";
-    for (const s of IDENTITY_SUBS) {
+    for (const s of identitySubs()) {
       add(s.id, s.label, s.id === at,
           () => { node._rnIdSub = s.id; props.rn_identity_sub = s.id; }, 1,
           s.id === "hero" ? null : tabLit(cfg, s.id));
@@ -17078,14 +17084,14 @@ function identityTabs(node, body) {
   const props = (node.properties ||= {});
   let sub = node._rnIdSub || props.rn_identity_sub || "subject";
   if (sub === "people") sub = "subject";
-  if (!IDENTITY_SUBS.some((s) => s.id === sub)) sub = "subject";
+  if (!identitySubs().some((s) => s.id === sub)) sub = "subject";
   node._rnIdSub = sub;
 
   const strip = document.createElement("div");
   strip.className = "rn-ws-sub";
   strip.dataset.rnbar = "1";
   strip.classList.add("rn-barstrip");
-  for (const s of IDENTITY_SUBS) {
+  for (const s of identitySubs()) {
     const b = document.createElement("button");
     b.className = "rn-ws-subt" + (s.id === sub ? " cur" : "");
     b.dataset.sub = s.id;
@@ -21258,7 +21264,7 @@ export const tabLit = (cfg, id) =>
   // read and nothing about it belongs in a run. Without this it fell through to
   // cfg.tabs.hero.on and took the whole panel down with it.
   : id === "hero" ? false
-  : id === "identity" ? IDENTITY_SUBS.some((s) => tabLit(cfg, s.id))
+  : id === "identity" ? identitySubs().some((s) => tabLit(cfg, s.id))
   : id === "people" ? (cfg.tabs.subject2.on && cfg.tabs.subject2.images.length) ||
                     (cfg.tabs.subject3.on && cfg.tabs.subject3.images.length)
   // ON is enough to light the tab: a wired boost_mask_in counts even before anything
@@ -21428,7 +21434,7 @@ function renderPage(node) {
     Object.assign((node.properties ||= {}), { rn_tab: "editor", rn_editor_sub: "upscale" });
   }
   if (node._rnTab === "people") node._rnTab = "subject";     // People is part of Subject now
-  if (IDENTITY_SUBS.some((s) => s.id === node._rnTab)) {
+  if (identitySubs().some((s) => s.id === node._rnTab)) {
     node._rnIdSub = node._rnTab;
     (node.properties ||= {}).rn_identity_sub = node._rnTab;
     node._rnTab = "identity";

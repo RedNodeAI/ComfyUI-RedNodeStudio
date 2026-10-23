@@ -500,6 +500,10 @@ MOSS_MOOD_LEAD = "Draw a new picture in the style of {images}. "
 MOSS_MOOD_LAYOUT = "Moss-Image-Edit"     # core's edit layout the LoRA was trained with
 MOSS_MOOD_REFS = 4                        # the LoRA reads four pictures
 MOSS_MOOD_PX = 512                        # the long side its references were trained at
+# PINNED (2026-10-23): the first renders were poor, nothing like the Krea 2 Moodboard, so the tab is off in the
+# shipped pack; local/moss_moodboard.py (gitignored) switches it on for one install. Dormant until MOSS has a
+# real style path: the parser still reads the tab, the build and the panel do nothing with it.
+MOSS_MOOD_ON = False
 
 
 def moss_mood_names(n):
@@ -3759,7 +3763,7 @@ class RedNodeStudioWorkspace:
         # most; the dice picks one of the gallery like the Krea 2 Moodboard's does
         moss_refs = []
         _mm = tabs["moss_mood"]
-        if _mm["on"] and _mm["images"]:
+        if MOSS_MOOD_ON and _mm["on"] and _mm["images"]:
             if _mm["random"] and len(_mm["images"]) > 1:
                 _mi = _random.randrange(len(_mm["images"]))
                 picks["moss_mood"] = _mi
