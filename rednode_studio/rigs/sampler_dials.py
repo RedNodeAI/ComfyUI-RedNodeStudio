@@ -541,7 +541,9 @@ def apply_slg(model, dials):
         from comfy_extras.nodes_slg import SkipLayerGuidanceDiTSimple
         start, end = float(s.get("start") or 0.0), float(s.get("end") if s.get("end") is not None else 1.0)
         if end <= start:
-            end = 1.0
+            # an empty range is off, not the whole run: the panel keeps what was typed
+            print("[RedNode] skip layer guidance off: To (%.2f) is not past From (%.2f)" % (end, start), flush=True)
+            return model
         out = SkipLayerGuidanceDiTSimple.execute(model=model, start_percent=start, end_percent=end,
                                                  double_layers="", single_layers=layers)
         return (getattr(out, "result", None) or getattr(out, "args", None) or out)[0]

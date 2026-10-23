@@ -73,9 +73,9 @@ def thumbnail(path, px=THUMB_PX):
     if hit is not None:
         return hit
 
-    from PIL import Image
+    from PIL import Image, ImageOps
     with Image.open(path) as img:
-        img = img.convert("RGB")
+        img = ImageOps.exif_transpose(img).convert("RGB")      # upright, the way the Workspace loads it
         if max(img.width, img.height) > px:
             img.thumbnail((px, px), Image.LANCZOS)
         buf = _io.BytesIO()

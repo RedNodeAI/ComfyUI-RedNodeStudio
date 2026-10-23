@@ -2786,7 +2786,13 @@ def load_paint_rig(cfg, name=""):
     if model is None:
         return nm, model, clip, vae
     _rec = next((r for r in cfg["models"].get("rigs") or [] if r.get("name") == nm), None) or {}
-    model = _dials.mark_qwen21(model, (_rec.get("dials") or {}).get("q21_shift"))
+    # the rig's sampler dials ride along, as they do on the Workspace's own render path
+    _d = _rec.get("dials") or {}
+    if float(_d.get("shift") or 0.0) > 0:
+        model = _dials.apply_shift(model, float(_d["shift"]))
+    if (_d.get("slg") or {}).get("layers"):
+        model = _dials.apply_slg(model, _d)
+    model = _dials.mark_qwen21(model, _d.get("q21_shift"))
     use_paint = cfg["paint"].get("lora_mode") == "paint"
     lc = (cfg.get("paint_loras") if use_paint
           else lora_set_cfg(cfg, cfg["paint"].get("lora_set") or rig_lora_set(cfg, name),

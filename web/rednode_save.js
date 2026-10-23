@@ -193,8 +193,17 @@ function writeCfg(node) {
 }
 
 // what the settings would produce right now, with the sample values above
-function previewPath(cfg) {
-  const sample = SAMPLES;
+// The date tokens as a save made now would fill them; the rest are known only at save time
+function liveDateTokens() {
+  const d = new Date(), p = (n) => String(n).padStart(2, "0");
+  const year = String(d.getFullYear()), month = p(d.getMonth() + 1), day = p(d.getDate());
+  return { "%year%": year, "%month%": month, "%day%": day, "%date%": `${year}-${month}-${day}`,
+    "%time%": p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) };
+}
+
+function previewPath(cfg, live = false) {
+  // live: the date tokens filled for now and every other token left as written (Copy Folder)
+  const sample = live ? liveDateTokens() : SAMPLES;
   const fill = (s) => String(s || "").replace(/%[a-z]+%/g,
     (t) => (sample[t] !== undefined ? sample[t] : t));
   const parts = [];
@@ -857,7 +866,7 @@ function render(node) {
   copy.title = "Copies the folder these settings save into, as a full path with the drive and the real location behind "
     + "output's link. Paste it into Explorer's address bar.";
   copy.onclick = async () => {
-    const { folder } = previewPath(node._rnSaveCfg);
+    const { folder } = previewPath(node._rnSaveCfg, true);
     try {
       const r = await api.fetchApi(`/rednode/output_path?folder=${encodeURIComponent(folder)}`);
       const d = await r.json();
