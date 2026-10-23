@@ -12433,6 +12433,7 @@ export function rigFamily(r) {
   const c = n(r.checkpoint);
   if (u.includes("krea2")) return u.includes("raw") ? "Krea 2 Raw" : u.includes("turbo") ? "Krea 2 Turbo" : "Krea 2";
   if (r.clip_type === "krea2") return "Krea 2";
+  if (u.includes("moss") || r.clip_type === "moss_image") return "MOSS-Image";
   if (u.includes("zimage")) return u.includes("turbo") ? "Z-Image Turbo" : "Z-Image";
   if (u.includes("qwenimage21")) return "Qwen Image 2.1";
   if (u.includes("anima") && !u.includes("animat")) return "Anima";
@@ -12487,6 +12488,8 @@ export function guessClipType(r) {
   }
   // Qwen 2.5 VL 7B is Qwen-Image's (the 2509 / 2511 edit models)
   if (c.includes("qwen25vl") || c.includes("qwen2vl")) return "qwen_image";
+  // Qwen 3.5 9B is MOSS-Image's
+  if (c.includes("qwen35") && c.includes("9b")) return "moss_image";
   // plain Qwen 3 4B is Z-Image's (Lumina 2's loader); Gemma 2 2B is Lumina 2's own
   if (c.includes("qwen34b") || c.includes("qwen3") || c.includes("gemma")) return "lumina2";
   if (c.includes("umt5")) return "wan";

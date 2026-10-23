@@ -105,6 +105,26 @@ FAMILIES = (
                 "sampler": "euler_ancestral", "scheduler": "normal"},
     },
     {
+        "id": "moss_image",
+        "label": "MOSS-Image",
+        "blurb": "OpenMOSS's 10B image model and its fine-tunes. Qwen 3.5 9B reads the prompt; the VAE is "
+                 "the Flux 2 one. Needs ComfyUI 0.42.5 or newer.",
+        "roles": {
+            # the official moss_image_* files and the fine-tunes named after the model; the MOSS speech
+            # models and the colour/depth control LoRA are not it
+            "unet": {"all": (), "any": ("moss",), "none": ("lora", "vae", "tts", "speech", "control", "qwen"),
+                     "example": "moss_image_sft_bf16.safetensors in models/diffusion_models"},
+            # Qwen 3.5 9B, bf16 or int8 convrot or w4a8; the 3.5 "pe" files are a prompt rewriter, not it
+            "clip": {"all": ("qwen35", "9b"), "none": ("vl", "pe_t2i", "pe_i2i"),
+                     "example": "qwen3.5_9b_bf16.safetensors in models/text_encoders"},
+            "vae": {"all": ("flux2", "vae"), "none": ("upscale",),
+                    "example": "flux2-vae.safetensors in models/vae"},
+        },
+        # ComfyUI's own MOSS-Image template: 25 steps, CFG 2.5, er_sde / simple, no shift node
+        "rig": {"clip_type": "moss_image", "steps": 25, "cfg": 2.5, "sampler": "er_sde",
+                "scheduler": "simple"},
+    },
+    {
         "id": "sdxl",
         "label": "SDXL / Illustrious / Pony",
         "blurb": "One checkpoint file carries the model, its text encoders and its VAE.",
