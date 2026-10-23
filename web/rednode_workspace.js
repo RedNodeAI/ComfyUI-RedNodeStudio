@@ -1610,7 +1610,11 @@ const TEXT_TABS_META = {
   text_subject: { label: "Subject", hint: "Pictures whose person is described in words." },
   text_scene: { label: "Scene", hint: "Pictures whose place or situation is described in words." },
 };
-const MULTI_TAB_IDS = ["moodboard", ...TEXT_TAB_IDS];
+const MULTI_TAB_IDS = ["moodboard", "moss_mood", ...TEXT_TAB_IDS];
+// the MOSS Moodboard's own settings, workspace.py's defaults
+const MOSS_MOOD_LORA = "MOSS/moss_image_edit_lora_bf16.safetensors";
+const MOSS_MOOD_LEAD = "Draw a new picture in the style of {images}. ";
+const MOSS_MOOD_REFS = 4;
 export const AUTO_TAB_IDS = ["subject", "scene", "moodboard", "i2i", "ai", ...TEXT_TAB_IDS];
 // INJECT INTO, stored as "follow the rig" rather than as a row's name, so the
 // choice still points at the right words after the rig is switched. Resolved by
@@ -1621,12 +1625,12 @@ export const AUTO_ROW = "(auto)";
 // their auto switch is the tab's own switch and is on for everyone, so a default
 // there would wire up every install's captions without anyone asking.
 const INJECT_DEFAULT_TABS = ["subject", "scene", "moodboard", "i2i"];
-const TAB_DEFAULT_ON = new Set(["subject", "scene", "moodboard", "swap_ref", "editor_src",
+const TAB_DEFAULT_ON = new Set(["subject", "scene", "moodboard", "moss_mood", "swap_ref", "editor_src",
                                 ...TEXT_TAB_IDS]);
 // Galleries are grouped into named COLLECTIONS ("red dress", "castle set"…). The legacy
 // flat fields t.images / t.sel stay mirrored from the ACTIVE collection, so workspace.py
 // and old workflows read exactly what they always did.
-const GALLERY_TABS = ["i2i", "subject", "subject2", "subject3", "scene", "moodboard",
+const GALLERY_TABS = ["i2i", "subject", "subject2", "subject3", "scene", "moodboard", "moss_mood",
                       "swap_ref", "editor_src", "ai", ...TEXT_TAB_IDS];
 // tabs that carry a built-in Prompt Converter, matching workspace.py
 const CONVERTER_TABS = ["i2i", "subject", "scene"];
@@ -1745,7 +1749,7 @@ export function readCfg(node) {
       d.tabs.editor_src = { images: [...imgs], sel: typeof I0.sel === "number" ? I0.sel : 0 };
     }
   }
-  for (const name of ["i2i", "subject", "subject2", "subject3", "scene", "moodboard",
+  for (const name of ["i2i", "subject", "subject2", "subject3", "scene", "moodboard", "moss_mood",
                       "swap_ref", "editor_src", "ai", ...TEXT_TAB_IDS,
                       "boost_mask", "edit_mask"]) {
     const t = (d.tabs[name] = d.tabs[name] && typeof d.tabs[name] === "object" ? d.tabs[name] : {});
@@ -1754,11 +1758,17 @@ export function readCfg(node) {
     else t.sel = typeof t.sel === "number" ? t.sel : 0;
     if (t.on === undefined) t.on = TAB_DEFAULT_ON.has(name);
     const autoMode = name === "scene" || name === "text_scene" ? "scene_view"
-                   : name === "moodboard" || name === "text_style" ? "style"
+                   : name === "moodboard" || name === "moss_mood" || name === "text_style" ? "style"
                    : name === "i2i" || name === "ai" ? "i2i" : "subject";
     t.auto = normaliseAutoUi(t.auto, autoMode, name);
     if (TEXT_TAB_IDS.includes(name)) t.auto.on = !!t.on;   // the tab's switch runs it
     if (name === "swap_ref") t.on = true;                  // Swap's switch decides
+    if (name === "moss_mood") {
+      // the edit LoRA on the model ("" is none), its strength and the lead that names the pictures
+      if (typeof t.lora !== "string") t.lora = MOSS_MOOD_LORA;
+      if (!Number.isFinite(+t.lora_strength)) t.lora_strength = 1;
+      if (typeof t.lead !== "string") t.lead = MOSS_MOOD_LEAD;
+    }
     if (name === "editor_src") {
       t.on = true;                                         // the stages' switches decide
       // what the Editor edits: its gallery picture or the new render (workspace.py)
@@ -2558,6 +2568,7 @@ async function uploadFiles(node, tabName, files) {
 const SEND_TARGETS = [
   ["i2i", "Img2Img"],
   ["moodboard", "Krea 2 Moodboard"],
+  ["moss_mood", "MOSS Moodboard"],
   ["subject", "Subject (main)"],
   ["subject_person", "Subject (add a person)"],
   ["scene", "Scene"],
@@ -14880,7 +14891,7 @@ function railSubRows(node, cfg, tab) {
           add(id, label, id === hat,
               () => { node._rnHeroSub = id; props.rn_hero_sub = id; }, 2, null);
         }
-      } else {
+      } else if (s.id !== "moss_mood") {        // the MOSS Moodboard is one page, no inner tabs
         const key = "rn_identity_" + s.id;
         const iat = (node._rnIdInner || {})[s.id] || props[key] || "gallery";
         const t = cfg.tabs[s.id] || {};
@@ -17088,8 +17099,9 @@ function identityTabs(node, body) {
     strip.appendChild(b);
   }
   body.appendChild(strip);
-  // the Krea 2 Moodboard draws its own bar and inner tabs
+  // the Krea 2 Moodboard draws its own bar and inner tabs; the MOSS Moodboard is one page
   if (sub === "moodboard") { moodboardTabs(node, body); return; }
+  if (sub === "moss_mood") { mossMoodTabs(node, body); return; }
 
   const bar = document.createElement("div");
   bar.className = "rn-ws-status";
@@ -18640,6 +18652,117 @@ function moodboardTabs(node, body) {
   if (sub === "gallery") galleryBody(node, body, "moodboard", IMAGE_TABS.moodboard, { multi: true, layout: "tabs" });
   else if (sub === "boosts") dialSection(node, body, "moodboard", { flat: true });
   else autoSection(node, body, "moodboard", { flat: true });
+}
+
+// THE MOSS MOODBOARD (2026-10-23): the look for a MOSS-Image rig, set at the start of the render. The selected
+// pictures go to the model as the edit encoder's references (image 1, image 2 ...) with the multi-reference edit
+// LoRA on the model, so the picture is drawn in that style rather than restyled by a Detailer pass afterwards.
+// Works like the Krea 2 Moodboard (switch, batch chips, the same gallery) with its LoRA and lead under the grid.
+// On any other rig the tab sits out and says so here; the pictures are kept.
+function mossMoodTabs(node, body) {
+  const cfg = node._rnCfg;
+  const t = cfg.tabs.moss_mood;
+  const bar = document.createElement("div");
+  bar.className = "rn-ws-status";
+  const on = document.createElement("button");
+  on.className = "rn-ws-sw" + (t.on ? " on" : "");
+  on.title = t.on ? "This tab feeds the render on a MOSS-Image rig. Click to disable it."
+                  : "Disabled: this tab outputs nothing.";
+  on.onclick = () => { t.on = !t.on; writeCfg(node); render(node); };
+  const nm = document.createElement("span");
+  nm.className = "nm";
+  nm.textContent = "MOSS Moodboard";
+  bar.append(on, nm);
+  const n = Math.min(t.sel.length, MOSS_MOOD_REFS);
+  const loraShort = String(t.lora || "").split(/[\\/]/).pop().replace(/\.(safetensors|pt|ckpt)$/i, "");
+  for (const text of [
+    `Batch: ${!t.on ? "Off" : t.random ? "Random" : `${n} of ${t.images.length} Image${t.images.length === 1 ? "" : "s"}`}`,
+    `LoRA: ${t.lora ? loraShort : "None"}`,
+    `Strength: ${Number(t.lora_strength).toFixed(2)}`,
+  ]) {
+    const c = document.createElement("span");
+    c.className = "rn-ws-chip";
+    c.textContent = text;
+    bar.appendChild(c);
+  }
+  body.appendChild(bar);
+
+  const rig = cfg.models?.rigs?.[cfg.models?.active];
+  const fam = rigFamily(rig);
+  if (rig && fam !== "MOSS-Image") {
+    const note = document.createElement("div");
+    note.className = "rn-ws-card rn-ws-note rn-ws-skipnote";
+    note.textContent = `The active rig is ${fam || rig.name || "not a MOSS-Image rig"}. This tab only acts on a `
+                     + "MOSS-Image rig; its pictures are kept for when one is active.";
+    body.appendChild(note);
+  }
+  if (t.sel.length > MOSS_MOOD_REFS) {
+    const note = document.createElement("div");
+    note.className = "rn-ws-card rn-ws-note";
+    note.textContent = `${t.sel.length} selected: the first ${MOSS_MOOD_REFS} go to the model, the edit LoRA reads four pictures.`;
+    body.appendChild(note);
+  }
+  galleryBody(node, body, "moss_mood", IMAGE_TABS.moss_mood, { multi: true, layout: "tabs" });
+
+  // the LoRA and the lead: one card under the grid
+  const card = document.createElement("div");
+  card.className = "rn-ws-card";
+  const ch = document.createElement("div");
+  ch.className = "ch";
+  ch.textContent = "STYLE TRANSFER";
+  card.appendChild(ch);
+  const note = document.createElement("div");
+  note.className = "rn-ws-note";
+  note.textContent = "The selected pictures go to the model as image 1 to image 4, each at 512 px. The edit "
+                   + "LoRA teaches the model to read them; the lead names them before your prompt.";
+  card.appendChild(note);
+
+  const fileRow = document.createElement("div");
+  fileRow.className = "rn-ws-filerow";
+  fileRow.title = "The multi-reference edit LoRA, on the model for this render. None sends the pictures alone.";
+  const fl = document.createElement("span");
+  fl.className = "k";
+  fl.textContent = "LoRA";
+  const fi = document.createElement("input");
+  fi.type = "text";
+  fi.className = "rn-ws-filebox";
+  fi.value = t.lora || "";
+  fi.placeholder = "None";
+  makePicker(fi, () => MODEL_LISTS?.loras || [], (v) => { t.lora = v || ""; writeCfg(node); render(node); },
+             { current: () => t.lora || "", emptyLabel: "none", recent: "loras" });
+  fileRow.append(fl, fi);
+  card.appendChild(fileRow);
+
+  const sRow = document.createElement("div");
+  sRow.className = "rn-ws-row";
+  const sl = document.createElement("span");
+  sl.className = "rn-ws-note";
+  sl.textContent = "Strength";
+  const si = document.createElement("input");
+  si.type = "number";
+  si.min = 0; si.max = 2; si.step = 0.05;
+  si.value = Number(t.lora_strength).toFixed(2);
+  si.title = "The LoRA's weight on the model. Its author used 1.0 for several references.";
+  si.addEventListener("change", () => {
+    const v = parseFloat(si.value);
+    if (Number.isFinite(v)) { t.lora_strength = Math.max(0, Math.min(2, v)); writeCfg(node); render(node); }
+  });
+  sRow.append(sl, si);
+  card.appendChild(sRow);
+
+  const ll = document.createElement("div");
+  ll.className = "rn-ws-note";
+  ll.textContent = "Lead: the words put before your prompt. {images} becomes \"image 1, image 2 and image 3\", "
+                 + "{n} the count. Empty sends your prompt alone.";
+  card.appendChild(ll);
+  const lead = document.createElement("textarea");
+  lead.className = "rn-ws-vsp";
+  lead.style.cssText = "min-height:44px";
+  lead.value = t.lead;
+  lead.placeholder = "Your prompt alone";
+  lead.addEventListener("change", () => { t.lead = lead.value; writeCfg(node); });
+  card.appendChild(lead);
+  body.appendChild(card);
 }
 
 // THE PASSES TAB: setup on the left (kind, count, which settings vary per pass, the
@@ -21143,6 +21266,7 @@ export const tabLit = (cfg, id) =>
   : id === "masks" ? cfg.tabs.boost_mask.on
   // the moodboard only outputs what is IN the batch, so an empty batch must not light up
   : id === "moodboard" ? cfg.tabs.moodboard.on && cfg.tabs.moodboard.sel.length
+  : id === "moss_mood" ? !!(cfg.tabs.moss_mood?.on && cfg.tabs.moss_mood.sel.length)
   : id === "loras" ? !!(cfg.loras?.on && cfg.loras?.slots?.length)
   : id === "paint" ? false                     // no switch, so no light
   : id === "upscale" ? cfg.upscale?.on

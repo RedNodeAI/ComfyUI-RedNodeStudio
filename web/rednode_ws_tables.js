@@ -149,6 +149,8 @@ export const IDENTITY_SUBS = [
   // the Moodboard is Krea 2's style authority, so it lives with the other Krea 2
   // references (you, 2026-09-25); its gallery id stays "moodboard"
   { id: "moodboard", label: "KREA 2 MOODBOARD", tip: "Pictures that set the look, and the words taken from them." },
+  // the MOSS Moodboard (2026-10-23): MOSS-Image's look, the pictures as the edit encoder's references
+  { id: "moss_mood", label: "MOSS MOODBOARD", tip: "Pictures that set the look on a MOSS-Image rig: the model sees them as references, with the edit LoRA." },
 ];
 
 // The Tools tab's sub-tabs (the tab id is still "editor"). Re-angle, Swap and the
@@ -179,6 +181,8 @@ export const IMAGE_TABS = {
   subject: { label: "Subject", hint: "The person to preserve. The face you want kept." },
   scene: { label: "Scene", hint: "The place. A real image rebuilt as in-context latents." },
   moodboard: { label: "Krea 2 Moodboard", hint: "The look. Select several and they batch into one style signal." },
+  moss_mood: { label: "MOSS Moodboard", hint: "The look on a MOSS-Image rig. Select up to four and the model sees "
+             + "them as image 1 to image 4, with the edit LoRA." },
   ai: { label: "AI gallery", hint: "Pictures to turn into words. Nothing here reaches a "
        + "render: it is a work surface for captioning, one picture or a batch." },
 };

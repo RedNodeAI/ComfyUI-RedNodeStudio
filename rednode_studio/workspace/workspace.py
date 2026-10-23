@@ -470,7 +470,7 @@ _OLD_TAP_ALL = ("refs", "source", "reangle", "swap", "passes", "final")
 TAP_PX = (320, 512, 768, 1024, 1536, 0)
 
 # the tab names the Run tab's log uses
-RUN_TAB_NAMES = {"subject": "Subject", "scene": "Scene", "moodboard": "Moodboard",
+RUN_TAB_NAMES = {"subject": "Subject", "scene": "Scene", "moodboard": "Moodboard", "moss_mood": "MOSS Moodboard",
                  "i2i": "Img2Img", "text_style": "Image to text Style",
                  "text_subject": "Image to text Subject", "text_scene": "Image to text Scene"}
 
@@ -480,7 +480,8 @@ TEXT_TABS = ("text_style", "text_subject", "text_scene")
 # swap_ref: the Swap page's own gallery, read only when Swap's reference is "own"
 # editor_src: the Editor tab's source, what Re-angle, Realism and Swap edit
 # ai: the AI tab's own gallery, for captioning a picture without turning anything on
-IMAGE_TABS = ("i2i", "subject", "subject2", "subject3", "scene", "moodboard",
+# moss_mood: the MOSS Moodboard, the look for a MOSS-Image rig (below)
+IMAGE_TABS = ("i2i", "subject", "subject2", "subject3", "scene", "moodboard", "moss_mood",
               "swap_ref", "editor_src", "ai") + TEXT_TABS
 # the tabs with an auto prompt, and the ones whose selection is a list
 AUTO_TABS = ("subject", "scene", "moodboard", "i2i", "ai") + TEXT_TABS
@@ -488,7 +489,52 @@ AUTO_TABS = ("subject", "scene", "moodboard", "i2i", "ai") + TEXT_TABS
 # rig renders, so switching rigs moves it with them instead of leaving it aimed
 # at another rig's words. The panel writes this; prompt_row_for resolves it.
 AUTO_ROW = "(auto)"
-MULTI_TABS = ("moodboard",) + TEXT_TABS
+MULTI_TABS = ("moodboard", "moss_mood") + TEXT_TABS
+
+# THE MOSS MOODBOARD (2026-10-23): the look for a MOSS-Image rig, set at the start of the render rather than by a
+# Detailer pass afterwards. Its selected pictures go to the model as the references of core's edit encoder
+# (image 1, image 2 ...) with the multi-reference edit LoRA on the model, and a lead names them before the prompt.
+# Nothing happens on any other rig: the Krea 2 Moodboard is Krea 2's style authority, this one is MOSS's.
+MOSS_MOOD_LORA = "MOSS/moss_image_edit_lora_bf16.safetensors"
+MOSS_MOOD_LEAD = "Draw a new picture in the style of {images}. "
+MOSS_MOOD_LAYOUT = "Moss-Image-Edit"     # core's edit layout the LoRA was trained with
+MOSS_MOOD_REFS = 4                        # the LoRA reads four pictures
+MOSS_MOOD_PX = 512                        # the long side its references were trained at
+
+
+def moss_mood_names(n):
+    """"image 1, image 2 and image 3": how the edit LoRA's prompt names its references."""
+    names = ["image %d" % (i + 1) for i in range(max(0, int(n)))]
+    if len(names) <= 1:
+        return names[0] if names else ""
+    return ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def moss_mood_text(lead, n, text):
+    """The prompt the MOSS Moodboard sends: the lead with {images} and {n} filled in, then the row's words. An
+    empty lead sends the words alone: the text is the switch."""
+    lead = str(lead or "")
+    if lead.strip():
+        lead = lead.replace("{images}", moss_mood_names(n)).replace("{n}", str(int(n)))
+        if not lead.endswith((" ", "\n")):
+            lead += " "
+    else:
+        lead = ""
+    return lead + str(text or "")
+
+
+def moss_mood_encode(clip, vae, text, refs, layout=MOSS_MOOD_LAYOUT):
+    """Positive conditioning from core's TextEncodeMOSSImageEdit with the Moodboard pictures as image_1 onward
+    (RGB; a dict in name order, since core indexes a list with a tensor). A layout this ComfyUI does not know
+    falls back to ai-toolkit's."""
+    from comfy_extras.nodes_moss_image import TextEncodeMOSSImageEdit, EDIT_FORMATS
+    if layout not in EDIT_FORMATS:
+        print("[RedNode Workspace] MOSS edit layout %r is not one this ComfyUI knows (%s); ai-toolkit is used"
+              % (layout, ", ".join(EDIT_FORMATS)), flush=True)
+        layout = "ai-toolkit"
+    images = {"image_%d" % (k + 1): r[:, :, :, :3] for k, r in enumerate(list(refs)[:MOSS_MOOD_REFS])}
+    out = TextEncodeMOSSImageEdit.execute(clip=clip, prompt=text, vae=vae, edit_format=layout, images=images)
+    return (getattr(out, "result", None) or getattr(out, "args", None) or out)[0]
 
 
 def _presets_path(make=False):
@@ -1121,11 +1167,11 @@ def parse_config(config_json):
                 sel = 0
             if not (0 <= sel < len(images)):
                 sel = 0
-        default_mode = {"scene": "scene_view", "moodboard": "style", "i2i": "i2i",
+        default_mode = {"scene": "scene_view", "moodboard": "style", "moss_mood": "style", "i2i": "i2i",
                         "ai": "i2i", "text_style": "style",
                         "text_scene": "scene_view"}.get(name, "subject")
         tabs[name] = {
-            "on": bool(t.get("on", name in ("subject", "scene", "moodboard") + TEXT_TABS)),
+            "on": bool(t.get("on", name in ("subject", "scene", "moodboard", "moss_mood") + TEXT_TABS)),
             "images": images,
             "sel": sel,
             "mask": str(t.get("mask") or ""),
@@ -1135,6 +1181,16 @@ def parse_config(config_json):
             # written; the shipped pack reads nothing in it (2026-09-25)
             "local": t.get("local") if isinstance(t.get("local"), dict) else {},
         }
+        if name == "moss_mood":
+            # the tab's own settings: the edit LoRA on the model ("" is none), its strength, the lead that names
+            # the pictures before the prompt (empty sends the prompt alone)
+            try:
+                _ms = float(t.get("lora_strength", 1.0))
+            except (TypeError, ValueError):
+                _ms = 1.0
+            tabs[name]["lora"] = str(t["lora"] if t.get("lora") is not None else MOSS_MOOD_LORA).strip()
+            tabs[name]["lora_strength"] = max(0.0, min(2.0, _ms))
+            tabs[name]["lead"] = str(t["lead"] if t.get("lead") is not None else MOSS_MOOD_LEAD)
         if name == "subject":
             # THE OTHER PEOPLE, picked in order in the same gallery: person 2, 3 and on.
             # sel stays the main subject, so everything that reads it is unchanged.
@@ -3699,6 +3755,22 @@ class RedNodeStudioWorkspace:
             elif mt["sel"]:
                 mood = batch_images([load_image(mt["images"][i], target) for i in mt["sel"]])
 
+        # THE MOSS MOODBOARD: its selected pictures as edit references, each at the LoRA's 512 px, four at
+        # most; the dice picks one of the gallery like the Krea 2 Moodboard's does
+        moss_refs = []
+        _mm = tabs["moss_mood"]
+        if _mm["on"] and _mm["images"]:
+            if _mm["random"] and len(_mm["images"]) > 1:
+                _mi = _random.randrange(len(_mm["images"]))
+                picks["moss_mood"] = _mi
+                _mm_picks = [_mi]
+            else:
+                _mm_picks = list(_mm["sel"])[:MOSS_MOOD_REFS]
+            if _mm_picks:
+                moss_refs = [load_image(_mm["images"][i], MOSS_MOOD_PX) for i in _mm_picks]
+                print("[RedNode Workspace] MOSS Moodboard: %d picture(s) as references: %s"
+                      % (len(moss_refs), ", ".join(_mm["images"][i] for i in _mm_picks)), flush=True)
+
         # the other people: picked in order in the Subject gallery, then any left on the
         # old Person 2 and Person 3 galleries of a workflow saved before they merged
         extra = []
@@ -4961,6 +5033,11 @@ class RedNodeStudioWorkspace:
         if _enc_on:
             try:
                 _enc_clip = lora_clip if lora_clip is not None else clip
+                _rig_is_moss = bool(_rigs_now and _rigs_now[cfg["models"]["active"]].get("clip_type") == "moss_image")
+                if moss_refs and not _rig_is_krea2 and not _rig_is_moss:
+                    print("[RedNode Workspace] MOSS Moodboard sits out: rig %r is not a MOSS-Image rig"
+                          % (rig_name or "this rig"), flush=True)
+                    _run.note("MOSS Moodboard sits out: the active rig is not a MOSS-Image rig", "warn")
                 if _rig_is_krea2:
                     from ..krea2.rednode import Krea2RedNode
                     positive, negative = Krea2RedNode().encode(
@@ -4971,6 +5048,20 @@ class RedNodeStudioWorkspace:
                         negative_prompt=(_prow or {}).get("negative", ""),
                         vae=vae if vae is not None else rig_vae,
                         workspace=workspace)
+                elif moss_refs and _rig_is_moss:
+                    # THE MOSS MOODBOARD: the pictures ride core's edit encoder as image 1 onward, the lead
+                    # names them before the prompt, the edit LoRA goes on the model (model side, a clone)
+                    _mm_text = moss_mood_text(_mm["lead"], len(moss_refs), (_prow or {}).get("text", ""))
+                    positive = moss_mood_encode(_enc_clip, vae if vae is not None else rig_vae, _mm_text, moss_refs)
+                    negative = plain_encode(_enc_clip, (_prow or {}).get("negative", ""))
+                    if model is not None and _mm["lora"]:
+                        from ..detailer.refine_pipeline import _pass_lora
+                        model = _pass_lora(model, _mm["lora"], _mm["lora_strength"])
+                    print("[RedNode Workspace] MOSS Moodboard encode: %d reference(s)%s"
+                          % (len(moss_refs), (", LoRA %s at %.2f" % (_mm["lora"], _mm["lora_strength"]))
+                             if (model is not None and _mm["lora"]) else ", no LoRA"), flush=True)
+                    _run.note("MOSS Moodboard: %d reference(s)%s" % (
+                        len(moss_refs), (", LoRA at %.2f" % _mm["lora_strength"]) if (model is not None and _mm["lora"]) else ""))
                 else:
                     positive = plain_encode(_enc_clip, (_prow or {}).get("text", ""))
                     negative = plain_encode(_enc_clip, (_prow or {}).get("negative", ""))
