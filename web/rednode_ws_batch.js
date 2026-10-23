@@ -257,6 +257,18 @@ const viewUrl = (name) => {
   });
   return api.apiURL(`/view?${q}`);
 };
+// the same picture resized server side (/rednode/thumb): a strip of tiles pointed at the originals decoded
+// every full file, and a folder of big photographs made the whole panel lag
+const thumbUrl = (name, px) => {
+  const at = String(name).lastIndexOf("/");
+  const q = new URLSearchParams({
+    filename: at < 0 ? name : name.slice(at + 1),
+    subfolder: at < 0 ? "" : name.slice(0, at),
+    type: "input",
+    px: String(Math.max(64, Math.min(1024, Math.round(px || 192)))),
+  });
+  return api.apiURL(`/rednode/thumb?${q}`);
+};
 
 /** The batch strip: the folder's pictures, which one is running, which failed.
  *
@@ -434,7 +446,7 @@ export function batchStrip(node, key, host, opts = {}) {
   const pimg = document.createElement("div");
   pimg.style.cssText = "width:168px;height:168px;border-radius:6px;background:#15171b "
                      + "center/contain no-repeat;border:1px solid #2a2e35";
-  if (at >= 0) pimg.style.backgroundImage = `url(${viewUrl(st.files[at])})`;
+  if (at >= 0) pimg.style.backgroundImage = `url(${thumbUrl(st.files[at], 400)})`;
   else {
     pimg.textContent = "Click a picture";
     pimg.style.cssText += ";display:flex;align-items:center;justify-content:center;"
@@ -481,7 +493,7 @@ export function batchStrip(node, key, host, opts = {}) {
                 + (picked ? " picked" : "");
     t.style.cssText = `width:${size}px;height:${size}px;border-radius:5px;flex:none;`
                     + "position:relative;background:#15171b center/cover no-repeat;"
-                    + `background-image:url(${viewUrl(f)});cursor:pointer;`
+                    + `background-image:url(${thumbUrl(f, size * 2)});cursor:pointer;`
                     + "border:2px solid " + (here ? "#4a8fe0" : failed ? "#b8283c"
                                              : done ? "#2f6b46" : "#2a2e35")
                     + (picked ? ";outline:2px solid #4a8fe0;outline-offset:2px" : "");

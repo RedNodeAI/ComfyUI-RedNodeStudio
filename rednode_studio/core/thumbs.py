@@ -106,7 +106,10 @@ try:
         except ValueError:
             px = THUMB_PX
         try:
-            data = thumbnail(path, px)
+            # off the event loop: a resize of a big photograph takes long enough that every
+            # other request (the panel's own, the queue's) waited behind each tile
+            import asyncio
+            data = await asyncio.get_running_loop().run_in_executor(None, thumbnail, path, px)
         except Exception as e:
             print(f"[RedNode] thumbnail failed for {os.path.basename(path)}: {e}",
                   flush=True)
