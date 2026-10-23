@@ -2042,6 +2042,9 @@ export function readCfg(node) {
     if (typeof r.cfg !== "number") r.cfg = 1.0;
     // sampler dials, all off until switched on (sampler_dials.py parses them)
     if (typeof r.shift !== "number") r.shift = 0;
+    if (typeof r.slg_layers !== "string") r.slg_layers = "";
+    if (typeof r.slg_start !== "number") r.slg_start = 0;
+    if (typeof r.slg_end !== "number") r.slg_end = 0.5;
     if (typeof r.q21_shift !== "boolean") r.q21_shift = false;
     if (typeof r.focus !== "number") r.focus = 0;
     if (typeof r.clip_skip !== "number") r.clip_skip = 1;
@@ -12187,6 +12190,8 @@ export function applyFamily(node, fam, picks, asNew) {
     unet_loader: "", int8_type: "", steps: R.steps, cfg: R.cfg, sampler: R.sampler,
     scheduler: R.scheduler,
   });
+  // a family that runs with Skip Layer Guidance (MOSS-Image, layer 22) writes it; the others leave the rig's own
+  if (typeof R.slg_layers === "string") Object.assign(rig, { slg_layers: R.slg_layers, slg_start: R.slg_start ?? 0, slg_end: R.slg_end ?? 0.5 });
   if (typeof R.official === "boolean") rig.official = R.official;
   // Setup rewrites the files and numbers only; a plain encode chosen stays
   writeCfg(node);
@@ -13331,6 +13336,9 @@ function modelsBody(node, page) {
         rig.shift = Number(D.shift) || 0;
         rig.q21_shift = !!D.q21_shift;
         rig.focus = Number(D.focus) || 0;
+        rig.slg_layers = typeof D.slg_layers === "string" ? D.slg_layers : "";
+        rig.slg_start = Number(D.slg_start) || 0;
+        rig.slg_end = typeof D.slg_end === "number" ? D.slg_end : 0.5;
         for (const k of ["dd", "variance", "densify", "quick"]) rig[k] = (D[k] && typeof D[k] === "object") ? D[k] : {};
       }
       rig.sampler_preset = psel.value;
@@ -13368,6 +13376,7 @@ function modelsBody(node, page) {
       const values = Object.fromEntries(keys.map((k) => [k, rig[k]]));
       values.dials = JSON.parse(JSON.stringify({
         shift: rig.shift || 0, q21_shift: !!rig.q21_shift, focus: rig.focus || 0,
+        slg_layers: rig.slg_layers || "", slg_start: rig.slg_start || 0, slg_end: typeof rig.slg_end === "number" ? rig.slg_end : 0.5,
         dd: rig.dd || {}, variance: rig.variance || {}, densify: rig.densify || {},
         quick: rig.quick || {} }));
       (node._rnSamplerProfiles ||= {})[name] = values;
@@ -15801,6 +15810,7 @@ function dialsCard(node, rig, body) {
   const lab = document.createElement("span");
   lab.className = "rn-ws-note";
   const on = [rig.shift > 0 ? "shift " + Number(rig.shift).toFixed(2) : "",
+              rig.slg_layers ? "skip layers " + rig.slg_layers : "",
               rig.q21_shift ? "Qwen 2.1 size shift" : "",
               Math.abs(Number(rig.focus) || 0) >= 0.005 ? "focus " + (Number(rig.focus) > 0 ? "+" : "") + Number(rig.focus).toFixed(2) : "",
               rig.dd.on ? "detail daemon" : "", rig.variance.on ? "seed variance" : "",
@@ -15884,6 +15894,36 @@ function dialsCard(node, rig, body) {
   snote.textContent = rig.shift > 0 ? "" : "0 = model default";
   srow.append(slab, sinp, snote);
   box.appendChild(srow);
+  // SKIP LAYER GUIDANCE (core's SkipLayerGuidanceDiTSimple): the single-stream layers
+  // skipped on the negative branch over a share of the steps. What is written turns it
+  // on; blank is off. MOSS-Image's recipe is layer 22 over the first half.
+  const grow = document.createElement("div");
+  grow.style.cssText = "display:flex;gap:6px;align-items:center;flex-wrap:wrap";
+  const glab = document.createElement("span");
+  glab.className = "rn-ws-note";
+  glab.textContent = "Skip layers";
+  const ginp = document.createElement("input");
+  ginp.type = "text";
+  ginp.value = String(rig.slg_layers || "");
+  ginp.placeholder = "Off";
+  ginp.style.cssText = "width:70px;background:#101216;border:1px solid #2a2e34;border-radius:4px;color:#e2e5ea;font-size:12px;padding:3px 6px";
+  ginp.title = "Skip Layer Guidance: the layer numbers skipped on the negative branch, for example 22 "
+    + "(MOSS-Image's recipe). Blank is off. Sharpens and steadies the picture on the models that take it.";
+  ginp.onchange = () => { rig.slg_layers = ginp.value.replace(/[^0-9, ]/g, "").trim(); writeCfg(node); render(node); };
+  grow.append(glab, ginp);
+  if (rig.slg_layers) {
+    for (const [key, label, dflt, tip] of [["slg_start", "From", 0, "The share of the steps it starts at (0 is the first step)."],
+                                            ["slg_end", "To", 0.5, "The share of the steps it stops at (0.5 is halfway; 1 is the last step)."]]) {
+      const l = document.createElement("span"); l.className = "rn-ws-note"; l.textContent = label;
+      const i = document.createElement("input"); i.type = "number"; i.min = 0; i.max = 1; i.step = 0.05;
+      i.value = String(typeof rig[key] === "number" ? rig[key] : dflt);
+      i.style.cssText = "width:60px;background:#101216;border:1px solid #2a2e34;border-radius:4px;color:#e2e5ea;font-size:12px;padding:3px 6px";
+      i.title = tip;
+      i.onchange = () => { const v = parseFloat(i.value); rig[key] = Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : dflt; writeCfg(node); };
+      grow.append(l, i);
+    }
+  }
+  box.appendChild(grow);
   // THE SHIFT AND THE SCHEDULER DISAGREE: the beta curves pair with a flow model's
   // own shift (Krea 2's is 1.15). Pushed to 3 or more they bunch the steps at high
   // noise twice over, and the skin comes out crunchy with inked eyes (measured side

@@ -30,6 +30,7 @@ common_ksampler.
 """
 import json
 import math
+import re
 
 import numpy as np
 import torch
@@ -67,6 +68,11 @@ def parse_dials(r):
     qk = r.get("quick") if isinstance(r.get("quick"), dict) else {}
     return {
         "shift": _num(r, "shift", 0.0, 100.0, 0.0),
+        # Skip Layer Guidance (core's SkipLayerGuidanceDiTSimple): the single-stream layers skipped on the
+        # negative branch over a share of the steps; "" is off. MOSS-Image's recipe is layer 22, 0 to 0.5
+        "slg": {"layers": " ".join(re.findall(r"\d+", str(r.get("slg_layers") or ""))),
+                "start": _num(r, "slg_start", 0.0, 1.0, 0.0),
+                "end": _num(r, "slg_end", 0.0, 1.0, 0.5)},
         # Qwen Image 2.1's own size-aware shift (qwen21_mu below), off by default
         "q21_shift": bool(r.get("q21_shift")),
         "dd": {
@@ -525,6 +531,26 @@ def segments(sigmas, counts):
 
 
 # ------------------------------------------------------------------ the model
+def apply_slg(model, dials):
+    """Skip Layer Guidance on a clone of the model, from the dials' slg block; no layers leaves it alone."""
+    s = (dials or {}).get("slg") or {}
+    layers = str(s.get("layers") or "").strip()
+    if not layers or model is None:
+        return model
+    try:
+        from comfy_extras.nodes_slg import SkipLayerGuidanceDiTSimple
+        start, end = float(s.get("start") or 0.0), float(s.get("end") if s.get("end") is not None else 1.0)
+        if end <= start:
+            end = 1.0
+        out = SkipLayerGuidanceDiTSimple.execute(model=model, start_percent=start, end_percent=end,
+                                                 double_layers="", single_layers=layers)
+        return (getattr(out, "result", None) or getattr(out, "args", None) or out)[0]
+    except Exception as exc:
+        print("[RedNode sampler dials] skip layer guidance (%s) could not be applied (%s); the model runs as it "
+              "loads" % (layers, exc), flush=True)
+        return model
+
+
 def apply_shift(model, shift):
     """Core's AuraFlow shift on a clone of the model; 0 leaves it alone."""
     try:

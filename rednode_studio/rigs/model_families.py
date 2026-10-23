@@ -120,9 +120,10 @@ FAMILIES = (
             "vae": {"all": ("flux2", "vae"), "none": ("upscale",),
                     "example": "flux2-vae.safetensors in models/vae"},
         },
-        # ComfyUI's own MOSS-Image template: 25 steps, CFG 2.5, er_sde / simple, no shift node
+        # ComfyUI's own MOSS-Image template: 25 steps, CFG 2.5, er_sde / simple, no shift node; Skip Layer
+        # Guidance on layer 22 over the first half, as nine of the ten study workflows that use it
         "rig": {"clip_type": "moss_image", "steps": 25, "cfg": 2.5, "sampler": "er_sde",
-                "scheduler": "simple"},
+                "scheduler": "simple", "slg_layers": "22", "slg_start": 0.0, "slg_end": 0.5},
     },
     {
         "id": "sdxl",

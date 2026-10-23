@@ -2409,6 +2409,7 @@ def _preview_model(cfg, rig, page="latent"):
     dials = rig.get("dials") or _dials.parse_dials(rig)
     if dials.get("shift"):
         model = _dials.apply_shift(model, dials["shift"])
+    model = _dials.apply_slg(model, dials)
     model = _dials.mark_qwen21(model, dials.get("q21_shift"))
     if page == "latent":
         # the canvas as the Latent tab builds it, pass 1's scale included; a Camera auto
@@ -3317,6 +3318,7 @@ class RedNodeStudioWorkspace:
         dials = rec.get("dials") or _dials.parse_dials(rec)
         if dials.get("shift"):
             model = _dials.apply_shift(model, dials["shift"])
+        model = _dials.apply_slg(model, dials)
         model = _dials.mark_qwen21(model, dials.get("q21_shift"))
         lc = lora_set_cfg(cfg, rec.get("lora_set") or "", "Workspace pass rig")
         if lc.get("on", True) and lc.get("slots"):
@@ -3565,6 +3567,11 @@ class RedNodeStudioWorkspace:
             model = _dials.apply_shift(model, _shift0)
             print("[RedNode Workspace] rig %r shift %.2f" % (_rig0.get("name") or "", _shift0),
                   flush=True)
+        _slg0 = (_rig0.get("dials") or {}).get("slg") or {}
+        if model is not None and _slg0.get("layers"):
+            model = _dials.apply_slg(model, _rig0.get("dials"))
+            print("[RedNode Workspace] rig %r skip layer guidance: layers %s, %.0f%% to %.0f%% of the steps"
+                  % (_rig0.get("name") or "", _slg0["layers"], 100 * float(_slg0.get("start") or 0), 100 * float(_slg0.get("end") or 1)), flush=True)
         model = _dials.mark_qwen21(model, _q21_0)
         # ONE SEED PER QUEUE, shared by the wildcard picks, the embedded sampler and
         # the built-in paint pass, so a single number reproduces the whole render and
@@ -3959,6 +3966,8 @@ class RedNodeStudioWorkspace:
                 model = _dials.apply_shift(model, _shift0)
                 print("[RedNode Workspace] rig %r shift %.2f"
                       % (_rig0.get("name") or "", _shift0), flush=True)
+            if model is not None and _slg0.get("layers"):
+                model = _dials.apply_slg(model, _rig0.get("dials"))
             model = _dials.mark_qwen21(model, _q21_0)
         elif _rig_deferred:
             print("[RedNode Workspace] source edit run: the rig %r stays unloaded"
