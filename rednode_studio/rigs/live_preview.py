@@ -183,11 +183,28 @@ def _tiled(previewer, x0):
     return sheet
 
 
-def frame_data(previewer, x0, size=None):
+def soften(img, edge):
+    """A latent2rgb frame is the latent itself, one pixel per cell; grown plain by the browser it is a field of dots
+    that reads as holes (a user, 2026-10-24: unsettling for anyone with that phobia). Grown here with a smooth
+    filter and blurred by about a cell, it is the colour wash it always was."""
+    from PIL import Image, ImageFilter
+    w, h = img.size
+    if edge is not None and int(edge) < 0:
+        return img                       # the decoder's own output, untouched (the Paint tab's full size)
+    target = int(edge) if edge and int(edge) > 0 else FRAME_MAX
+    scale = target / float(max(1, w, h))
+    if scale <= 1.0:
+        return img
+    big = img.convert("RGB").resize((max(1, round(w * scale)), max(1, round(h * scale))), Image.BICUBIC)
+    return big.filter(ImageFilter.GaussianBlur(radius=max(1.5, scale)))      # a whole cell: the grid is gone
+
+
+def frame_data(previewer, x0, size=None, how=""):
     """One step's estimate as a JPEG data URI. `size` is the long edge: None or 0
     is FRAME_MAX, a positive number is that, -1 is the decoder's own output
     untouched (the Paint tab's "full size", the sharpest and the most bytes).
-    A batch is tiled, up to four frames."""
+    A batch is tiled, up to four frames. `how` names the decoder: a latent2rgb
+    frame is softened (see soften)."""
     if getattr(x0, "is_nested", False):
         x0 = x0.tensors[0]
     img = None
@@ -200,6 +217,8 @@ def frame_data(previewer, x0, size=None):
         _fmt, img, _max = previewer.decode_latent_to_preview_image("JPEG", x0)
         img = img.copy()
     edge = int(size) if size else FRAME_MAX
+    if how == "latent2rgb":
+        img = soften(img, edge)
     if edge > 0:
         img.thumbnail((edge, edge))
     buf = io.BytesIO()
@@ -275,7 +294,7 @@ def sampled(node_id, fn, label="", size=None):
                 try:
                     _send({"node": nid, "prompt_id": pid, "step": int(step) + 1,
                            "total": int(total), "label": label, "decoder": how,
-                           "data": frame_data(prev, x0, size)})
+                           "data": frame_data(prev, x0, size, how)})
                 except Exception as exc:
                     failed[0] = True
                     print("[RedNode Live Preview] frame decode failed (%s); no more "
