@@ -220,6 +220,10 @@ const STYLE = `
   background: #101216; border: 1px solid #2a2e34; color: #c8ccd2; font-size: 12px; }
 .rn-pf-chip small { font-size: 10.5px; color: #7f8792; }
 .rn-pf-chip.on { border-color: #b8283c; background: #b8283c; color: #fff; }
+/* eight height stops (seven plus Random) share one row where the five shot sizes fit;
+   a grid, so a chip that wraps on a narrow node keeps its column width */
+.rn-pf-chips.rn-pf-heights { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }
+.rn-pf-heights .rn-pf-chip { padding: 6px 4px; justify-content: center; text-align: center; }
 /* the preview panel: the mock's right column */
 .rn-pf-out { min-height: 120px; }
 .rn-pf-outwrap { display: flex; flex-direction: column; gap: 6px; }
@@ -583,8 +587,8 @@ export function buildFrameEditor(wrap, F) {
   const heights = (F.opts.camera_height && F.opts.camera_height.length)
     ? F.opts.camera_height
     : ["Worm's eye", "Low angle", "Slight low", "Eye level", "Slight high",
-       "High angle", "Bird's eye"];
-  const camChips = el("div", "rn-pf-chips");
+       "High angle", "Bird's eye", "Random"];
+  const camChips = el("div", "rn-pf-chips rn-pf-heights");
   const camWrap = el("div", "rn-pf-slider");
   const camRange = document.createElement("input");
   camRange.type = "range";
@@ -604,7 +608,9 @@ export function buildFrameEditor(wrap, F) {
     heights.forEach((h, i) => {
       const c = el("div", "rn-pf-chip" + (cur === h ? " on" : ""));
       c.appendChild(el("span", null, h));
-      c.title = "Camera at " + h.toLowerCase() + ".";
+      c.title = h === "Random"
+        ? "A different height each run, picked from the seed. The same seed repeats it."
+        : "Camera at " + h.toLowerCase() + ".";
       c.addEventListener("click", () => {
         camRange.value = String(i);
         camRange.dispatchEvent(new Event("input", { bubbles: true }));
@@ -1085,7 +1091,10 @@ export function buildFrameEditor(wrap, F) {
   syncSimple();
   // the chips regenerate the studio camera whenever the studio is live
   frameRange.addEventListener("change", () => { if (studioGet()) seedStudioFromChips(); });
-  camRange.addEventListener("change", () => { if (studioGet()) seedStudioFromChips(); });
+  // Random is no camera position, so it leaves the studio's camera where it is
+  camRange.addEventListener("change", () => {
+    if (studioGet() && heights[Number(camRange.value)] !== "Random") seedStudioFromChips();
+  });
   const lightSnip = snipRow("light", ["lighting", "brightness", "light_and_colour"], "lights");
   group("light", "Light and colour", "Lighting mood and colours.",
         [lightRow, brightRow, counted(lac, 200, "Light and colour"), lightSnip],

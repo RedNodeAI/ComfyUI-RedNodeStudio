@@ -106,6 +106,20 @@ def _camera_stop_text(stop):
 
 CAMERA_HEIGHT_TEXT = {stop: _camera_stop_text(stop) for stop in CAMERA_HEIGHTS}
 
+# RANDOM: one of the seven stops per run, picked from the node's seed, so the same
+# seed repeats the height and a randomized seed re-rolls it. Appended after Bird's
+# eye: the stops keep their order and a saved choice keeps its name.
+CAMERA_RANDOM = "Random"
+CAMERA_HEIGHT_CHOICES = CAMERA_HEIGHTS + [CAMERA_RANDOM]
+
+
+def pick_camera_height(stop, seed):
+    """The stop to use: `stop` itself, or for Random the seed's pick of the seven."""
+    if stop != CAMERA_RANDOM:
+        return stop
+    import random
+    return random.Random("camera_height:%s" % seed).choice(CAMERA_HEIGHTS)
+
 # PUSHING THE FRAMING HARDER. Two levers, because the framing loses to two different
 # things and each needs its own answer.
 #
@@ -543,11 +557,12 @@ class RedNodePromptFrame:
                                "stay out, and the subject and the place stand on their "
                                "own. The camera settings are kept for when this goes off "
                                "again."}),
-                "camera_height": (CAMERA_HEIGHTS, {
+                "camera_height": (CAMERA_HEIGHT_CHOICES, {
                     "default": "Eye level",
                     "tooltip": "Where the camera stands, from the ground looking up "
                                "to straight down; the framing slider is zoom, this is "
-                               "height. Eye level adds nothing. Each stop LEADS the "
+                               "height. Eye level adds nothing. Random picks one of the "
+                               "seven stops from the seed each run. Each stop LEADS the "
                                "prompt with a physical camera description: position, "
                                "tilt, what it sees of the subject, the floor or sky, "
                                "and a lens - the form Krea 2 obeys. Two knobs outside "
@@ -626,6 +641,8 @@ class RedNodePromptFrame:
                 rig_light = ""
         lit = _join_in(rig_light, lighting_text(lighting), exposure(brightness),
                        light_and_colour, light_and_colour_in)
+        height_random = camera_height == CAMERA_RANDOM
+        camera_height = pick_camera_height(camera_height, seed)
         prompt = assemble(style_text, subject, surroundings, framing, placed, lit,
                           framing_push, camera_height, cam_state,
                           camera_off=bool(camera_off))
@@ -638,6 +655,12 @@ class RedNodePromptFrame:
         words = len(prompt.split())
 
         notes = []
+        if height_random and not camera_off:
+            if isinstance(cam_state, dict) and cam_state.get("camera"):
+                notes.append("The Camera Studio drives the camera, so Random camera "
+                             "height does nothing. Pick Simple to use it.")
+            else:
+                notes.append("Random camera height: %s this run." % camera_height)
         note = palette_note(style)
         if note and _clean(lit):
             notes.append(note)
