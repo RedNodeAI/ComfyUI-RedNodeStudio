@@ -551,6 +551,16 @@ css.textContent = `
 .rn-ws-pdel:hover{background:#2a1418;border-color:#b8283c;color:#ff6b7f}
 .rn-ws-pfield{display:flex;flex-direction:column;gap:3px}
 .rn-ws-negrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+/* the Plain box's Keywords box: picker on top, the picked names as chips, New folds open under them */
+.rn-ws-ppair{display:flex;gap:10px;align-items:stretch}
+.rn-ws-ppair>.left{flex:1 1 0;min-width:0;display:flex;flex-direction:column}
+.rn-ws-kwbox{flex:0 0 250px;display:flex;flex-direction:column;gap:6px;background:#101216;
+  border:1px solid #2a2e34;border-radius:5px;padding:8px;box-sizing:border-box;align-self:stretch}
+.rn-ws-kwbox .chips{display:flex;flex-wrap:wrap;gap:4px;min-height:24px;align-content:flex-start}
+.rn-ws-kwbox input,.rn-ws-kwbox textarea{background:#15171b;border:1px solid #33373d;border-radius:5px;
+  color:#e8ecf1;font-size:12px;padding:5px 7px;width:100%;box-sizing:border-box}
+.rn-ws-kwbox textarea{min-height:54px;resize:vertical}
+.rn-ws-kwbox .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
 .rn-ws-pillgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
   gap:8px}
 .rn-ws-pill{display:flex;align-items:center;gap:10px;min-height:40px;
@@ -14129,6 +14139,129 @@ function segSwitch(options, current, onPick, title) {
   return seg;
 }
 
+// THE KEYWORDS BOX beside a Plain box: the same door-and-state shape as the Paint
+// tab's (a searchable picker is the door, the picked names are the chips) and the
+// Video Studio's Quick Prompts (+ New saves a keyword into the library from here).
+// Only NAMES live on the row; the server puts them behind the words as @names and
+// the queue's own expansion turns them into their saved text, so editing a keyword
+// in the library updates every prompt that uses it.
+function promptKeywordBox(node, row) {
+  const kw = document.createElement("div");
+  kw.className = "rn-ws-kwbox";
+  const head = document.createElement("span");
+  head.className = "rn-ws-note";
+  head.textContent = "Keywords";
+  head.title = "Saved @keywords that join this prompt at run time, after the words in the box.";
+  kw.appendChild(head);
+  const pick = document.createElement("input");
+  pick.type = "text";
+  pick.placeholder = "Add a keyword...";
+  pick.title = "Click and type to search the saved @keywords, enter to add one. "
+             + "Added keywords join this prompt at run time.";
+  kw.appendChild(pick);
+  const chips = document.createElement("div");
+  chips.className = "chips";
+  kw.appendChild(chips);
+  const names = () => (Array.isArray(row.keywords) ? row.keywords : (row.keywords = []));
+  const lib = () => node._rnKwCache || {};
+  const fillChips = () => {
+    chips.replaceChildren();
+    if (!names().length) {
+      const e = document.createElement("span");
+      e.className = "hint";
+      e.style.cssText = "flex:none;font-size:10.5px;opacity:.48";
+      e.textContent = "None picked yet";
+      chips.appendChild(e);
+      return;
+    }
+    for (const name of names()) {
+      const chip = document.createElement("button");
+      chip.className = "rn-ws-btn on";
+      chip.style.cssText = "width:auto;padding:2px 8px;font-size:11px;height:22px";
+      chip.textContent = "@" + name + " ×";
+      const known = name in lib();
+      if (!known && node._rnKwCache) chip.style.textDecoration = "line-through";
+      chip.title = (known ? lib()[name] : "This keyword is not in the library any more")
+                 + "\nClick to take it off.";
+      chip.onclick = () => {
+        row.keywords = names().filter((k) => k !== name);
+        writeCfg(node);
+        fillChips();
+      };
+      chips.appendChild(chip);
+    }
+  };
+  fillChips();
+  makePicker(pick,
+    () => Object.keys(lib()).sort((a, b) => a.localeCompare(b)).filter((n) => !names().includes(n)),
+    (v) => {
+      if (!v) return;
+      row.keywords = [...names(), v];
+      writeCfg(node);
+      fillChips();
+    },
+    { clearOnPick: true });
+  // + New: a name and its text, saved into the library (the same store the keyword
+  // manager and every prompt box read) and picked onto this row at once
+  const acts = document.createElement("div");
+  acts.className = "acts";
+  const neu = document.createElement("button");
+  neu.className = "rn-ws-btn";
+  neu.style.cssText = "width:auto;padding:3px 10px;font-size:11px";
+  neu.textContent = "+ New";
+  neu.title = "Save a new keyword into the library and add it here.";
+  acts.appendChild(neu);
+  kw.appendChild(acts);
+  let form = null;
+  neu.onclick = () => {
+    if (form) { form.remove(); form = null; return; }
+    form = document.createElement("div");
+    form.style.cssText = "display:flex;flex-direction:column;gap:5px";
+    const nm = document.createElement("input");
+    nm.type = "text";
+    nm.placeholder = "Name, for example soft_light";
+    const tx = document.createElement("textarea");
+    tx.placeholder = "The text, for example: soft window light from the left, gentle shadows.";
+    const say = document.createElement("span");
+    say.className = "hint";
+    say.style.cssText = "font-size:10.5px;opacity:.7";
+    const save = document.createElement("button");
+    save.className = "rn-ws-btn";
+    save.style.cssText = "width:auto;padding:3px 10px;font-size:11px";
+    save.textContent = "Save Keyword";
+    save.onclick = async () => {
+      const n = nm.value.trim().replace(/^@/, "");
+      if (!n) { say.textContent = "A name first."; return; }
+      try {
+        const r = await fetch("/rednode/prompts", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "save", name: n, text: tx.value }) });
+        const j = await r.json();
+        if (!r.ok || j.error) throw new Error(j.error || `Saving failed (${r.status}).`);
+        node._rnKwCache = j.keywords || node._rnKwCache;
+        window.dispatchEvent(new Event("rednode-prompts-dirty"));     // the prompt boxes recolour
+        if (!names().includes(n)) row.keywords = [...names(), n];
+        writeCfg(node);
+        form.remove(); form = null;
+        fillChips();
+      } catch (e) { say.textContent = String(e?.message || e); }
+    };
+    form.append(nm, tx, save, say);
+    kw.insertBefore(form, acts);
+    nm.focus();
+  };
+  if (!node._rnKwCache) {
+    (async () => {
+      try {
+        const r = await fetch("/rednode/prompts");
+        const j = await r.json();
+        node._rnKwCache = j.keywords || {};
+        fillChips();
+      } catch (e) { /* the library API is not up, the picked names stand */ }
+    })();
+  }
+  return kw;
+}
+
 function promptsBody(node, body) {
   const cfg = node._rnCfg;
   const R = cfg.prompts.rows;
@@ -14371,6 +14504,9 @@ function promptsBody(node, body) {
 
     if (folded()) { body.appendChild(box); return; }
 
+    // where the Negative line lands: under the box, or in the Plain box's left
+    // column so the Keywords box on the right spans both
+    let negHost = box;
     if (row.kind === "krea2") {
       // THE PROMPT FRAME ITSELF, one for one: the same buildFrameEditor the node's
       // panel calls, values living in row.frame, the assembled prompt streaming into
@@ -14517,8 +14653,17 @@ function promptsBody(node, body) {
                          + "font-size:var(--rn-pf-font, 13px);padding:6px 8px;resize:vertical";
       keepSize(node, `p${i}:plain`, text);
       text.addEventListener("change", () => { row.text = text.value; writeCfg(node); });
-      box.appendChild(expandable(text, (row.name || "Prompt") + " \u00b7 prompt",
-                                 (v) => { row.text = v; writeCfg(node); }));
+      // two columns: the words and the Negative line on the left, the Keywords
+      // box on the right (the space you drew the box in)
+      const pair = document.createElement("div");
+      pair.className = "rn-ws-ppair";
+      const left = document.createElement("div");
+      left.className = "left";
+      left.appendChild(expandable(text, (row.name || "Prompt") + " \u00b7 prompt",
+                                  (v) => { row.text = v; writeCfg(node); }));
+      pair.append(left, promptKeywordBox(node, row));
+      box.appendChild(pair);
+      negHost = left;
     }
 
     const neg = document.createElement("textarea");
@@ -14544,7 +14689,7 @@ function promptsBody(node, body) {
                               (v) => { row.negative = v; writeCfg(node); });
     negBox.style.flex = "1 1 320px";
     negRow.append(negLab, negNote, negBox);
-    box.appendChild(negRow);
+    negHost.appendChild(negRow);
     body.appendChild(box);
   });
 

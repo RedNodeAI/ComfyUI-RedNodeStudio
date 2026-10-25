@@ -1143,6 +1143,30 @@ def _parse_final(raw):
     return parse_final(raw)
 
 
+_KW_NAME = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
+
+
+def _kw_names(raw):
+    """The @keyword NAMES picked on a prompt row, in order, each once; the text stays
+    in the library and is expanded at queue time, so editing a keyword updates every
+    prompt that uses it (the Paint tab's rule)."""
+    out = []
+    for k in (raw if isinstance(raw, list) else []):
+        k = str(k or "").strip().lstrip("@")
+        if k and _KW_NAME.match(k) and k not in out:
+            out.append(k)
+    return out[:40]
+
+
+def _text_with_keywords(text, names, kind):
+    """A Plain box row's words with its picked keywords behind them as @names, the
+    join the paint prompt uses, so the queue's own expansion turns them into their
+    saved text. A Frame box carries @keywords in its own boxes, so nothing is added."""
+    if kind != "plain" or not names:
+        return text
+    return ", ".join(x for x in [text.strip()] + ["@" + k for k in names] if x)
+
+
 def parse_config(config_json):
     """Normalised config: {tabs: {name: {on, images, sel, mask}}, dials: {...}, resize, use_dials}."""
     try:
@@ -1628,7 +1652,11 @@ def parse_config(config_json):
             "rig": _rigs[0] if _rigs else "",
             "rigs": _rigs,
             "kind": "plain" if p.get("kind") == "plain" else "krea2",
-            "text": str(p.get("text") or ""),
+            # a Plain box's picked keywords ride behind its words as @names (names
+            # only on the row; _text_with_keywords), expanded with the queue's text
+            "text": _text_with_keywords(str(p.get("text") or ""), _kw_names(p.get("keywords")),
+                                        "plain" if p.get("kind") == "plain" else "krea2"),
+            "keywords": _kw_names(p.get("keywords")),
             "negative": str(p.get("negative") or ""),
             # THE LORA SET this prompt renders with: "" = the rig's set, "Main" or a
             # named LoRAs-tab set. Prompts no longer link to rigs; the chosen row
