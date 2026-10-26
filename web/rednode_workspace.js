@@ -1622,8 +1622,9 @@ const TEXT_TABS_META = {
 };
 const MULTI_TAB_IDS = ["moodboard", "moss_mood", ...TEXT_TAB_IDS];
 // the MOSS Moodboard's own settings, workspace.py's defaults
-const MOSS_MOOD_LORA = "MOSS/moss_image_edit_lora_bf16.safetensors";
-const MOSS_MOOD_LEAD = "Draw a new picture in the style of {images}. ";
+const MOSS_MOOD_LORA = "moss_mood_v1_3000.safetensors";
+const MOSS_MOOD_LEAD = "In the look of {images}: ";
+const MOSS_MOOD_LAYOUTS = ["ai-toolkit", "ai-toolkit (kv_cache off)", "Moss-Image-Edit"];
 const MOSS_MOOD_REFS = 4;
 // PINNED (2026-10-23): off in the shipped pack, on where web/rednode_local_moss_mood.js (gitignored) sets
 // window.rnMossMoodboard; the server's local/moss_moodboard.py is the other half. Without the flag the sub-tab,
@@ -1783,6 +1784,7 @@ export function readCfg(node) {
       if (typeof t.lora !== "string") t.lora = MOSS_MOOD_LORA;
       if (!Number.isFinite(+t.lora_strength)) t.lora_strength = 1;
       if (typeof t.lead !== "string") t.lead = MOSS_MOOD_LEAD;
+      if (!MOSS_MOOD_LAYOUTS.includes(t.layout)) t.layout = MOSS_MOOD_LAYOUTS[0];
     }
     if (name === "editor_src") {
       t.on = true;                                         // the stages' switches decide
@@ -18901,9 +18903,30 @@ function mossMoodTabs(node, body) {
   sRow.append(sl, si);
   card.appendChild(sRow);
 
+  // the layout the LoRA was trained with: how its references reach the model
+  const yRow = document.createElement("div");
+  yRow.className = "rn-ws-row";
+  const yl = document.createElement("span");
+  yl.className = "rn-ws-note";
+  yl.textContent = "Layout";
+  const ys = document.createElement("select");
+  ys.className = "rn-ws-sel";
+  ys.dataset.choice = "moss_mood_layout";
+  for (const name of MOSS_MOOD_LAYOUTS) {
+    const o = document.createElement("option");
+    o.value = name; o.textContent = name;
+    if (name === t.layout) o.selected = true;
+    ys.appendChild(o);
+  }
+  ys.title = "The edit layout the LoRA was trained with. Ours and every ai-toolkit LoRA: ai-toolkit. "
+           + "The Chenkin-x Moss-Image-Edit LoRA: Moss-Image-Edit.";
+  ys.addEventListener("change", () => { t.layout = ys.value; writeCfg(node); });
+  yRow.append(yl, ys);
+  card.appendChild(yRow);
+
   const ll = document.createElement("div");
   ll.className = "rn-ws-note";
-  ll.textContent = "Lead: the words put before your prompt. {images} becomes \"image 1, image 2 and image 3\", "
+  ll.textContent = "Lead: the words put before your prompt. {images} becomes \"Picture 1, Picture 2 and Picture 3\", "
                  + "{n} the count. Empty sends your prompt alone.";
   card.appendChild(ll);
   const lead = document.createElement("textarea");

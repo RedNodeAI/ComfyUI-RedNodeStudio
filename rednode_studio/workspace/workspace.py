@@ -495,11 +495,15 @@ MULTI_TABS = ("moodboard", "moss_mood") + TEXT_TABS
 # Detailer pass afterwards. Its selected pictures go to the model as the references of core's edit encoder
 # (image 1, image 2 ...) with the multi-reference edit LoRA on the model, and a lead names them before the prompt.
 # Nothing happens on any other rig: the Krea 2 Moodboard is Krea 2's style authority, this one is MOSS's.
-MOSS_MOOD_LORA = "MOSS/moss_image_edit_lora_bf16.safetensors"
-MOSS_MOOD_LEAD = "Draw a new picture in the style of {images}. "
-MOSS_MOOD_LAYOUT = "Moss-Image-Edit"     # core's edit layout the LoRA was trained with
-MOSS_MOOD_REFS = 4                        # the LoRA reads four pictures
-MOSS_MOOD_PX = 512                        # the long side its references were trained at
+MOSS_MOOD_LORA = "moss_mood_v1_3000.safetensors"   # our look LoRA (hub projects/lora-training/moss_moodboard)
+MOSS_MOOD_LEAD = "In the look of {images}: "       # the role line it was trained with
+# core's edit layouts: which one a LoRA was trained with decides how its references reach the model. Ours and
+# every ai-toolkit one use "ai-toolkit" (references through the encoder's vision tower too, reference cache on);
+# the Chenkin-x Moss-Image-Edit LoRA uses its own.
+MOSS_MOOD_LAYOUTS = ("ai-toolkit", "ai-toolkit (kv_cache off)", "Moss-Image-Edit")
+MOSS_MOOD_LAYOUT = MOSS_MOOD_LAYOUTS[0]
+MOSS_MOOD_REFS = 4                        # the edit encoder reads four pictures at most
+MOSS_MOOD_PX = 1024                       # the long side the references are sent at (ours trained at 1 MP)
 # PINNED (2026-10-23): the first renders were poor, nothing like the Krea 2 Moodboard, so the tab is off in the
 # shipped pack; local/moss_moodboard.py (gitignored) switches it on for one install. Dormant until MOSS has a
 # real style path: the parser still reads the tab, the build and the panel do nothing with it.
@@ -507,8 +511,9 @@ MOSS_MOOD_ON = False
 
 
 def moss_mood_names(n):
-    """"image 1, image 2 and image 3": how the edit LoRA's prompt names its references."""
-    names = ["image %d" % (i + 1) for i in range(max(0, int(n)))]
+    """"Picture 1, Picture 2 and Picture 3": how the edit encoder marks its references, so the lead names them
+    the same way the LoRAs were trained."""
+    names = ["Picture %d" % (i + 1) for i in range(max(0, int(n)))]
     if len(names) <= 1:
         return names[0] if names else ""
     return ", ".join(names[:-1]) + " and " + names[-1]
@@ -1219,6 +1224,8 @@ def parse_config(config_json):
             tabs[name]["lora"] = str(t["lora"] if t.get("lora") is not None else MOSS_MOOD_LORA).strip()
             tabs[name]["lora_strength"] = max(0.0, min(2.0, _ms))
             tabs[name]["lead"] = str(t["lead"] if t.get("lead") is not None else MOSS_MOOD_LEAD)
+            # the layout the LoRA was trained with (core's edit_format); anything else is the default
+            tabs[name]["layout"] = t.get("layout") if t.get("layout") in MOSS_MOOD_LAYOUTS else MOSS_MOOD_LAYOUT
         if name == "subject":
             # THE OTHER PEOPLE, picked in order in the same gallery: person 2, 3 and on.
             # sel stays the main subject, so everything that reads it is unchanged.
@@ -5084,7 +5091,8 @@ class RedNodeStudioWorkspace:
                     # THE MOSS MOODBOARD: the pictures ride core's edit encoder as image 1 onward, the lead
                     # names them before the prompt, the edit LoRA goes on the model (model side, a clone)
                     _mm_text = moss_mood_text(_mm["lead"], len(moss_refs), (_prow or {}).get("text", ""))
-                    positive = moss_mood_encode(_enc_clip, vae if vae is not None else rig_vae, _mm_text, moss_refs)
+                    positive = moss_mood_encode(_enc_clip, vae if vae is not None else rig_vae, _mm_text, moss_refs,
+                                                layout=_mm.get("layout") or MOSS_MOOD_LAYOUT)
                     negative = plain_encode(_enc_clip, (_prow or {}).get("negative", ""))
                     if model is not None and _mm["lora"]:
                         from ..detailer.refine_pipeline import _pass_lora
