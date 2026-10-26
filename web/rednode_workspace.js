@@ -1622,7 +1622,7 @@ const TEXT_TABS_META = {
 };
 const MULTI_TAB_IDS = ["moodboard", "moss_mood", ...TEXT_TAB_IDS];
 // the MOSS Moodboard's own settings, workspace.py's defaults
-const MOSS_MOOD_LORA = "moss_mood_v1_3000.safetensors";
+const MOSS_MOOD_LORA = "moss_mood_v1_5000.safetensors";
 const MOSS_MOOD_LEAD = "In the look of {images}: ";
 const MOSS_MOOD_LAYOUTS = ["ai-toolkit", "ai-toolkit (kv_cache off)", "Moss-Image-Edit"];
 const MOSS_MOOD_REFS = 4;
@@ -1785,6 +1785,10 @@ export function readCfg(node) {
       if (!Number.isFinite(+t.lora_strength)) t.lora_strength = 1;
       if (typeof t.lead !== "string") t.lead = MOSS_MOOD_LEAD;
       if (!MOSS_MOOD_LAYOUTS.includes(t.layout)) t.layout = MOSS_MOOD_LAYOUTS[0];
+      // the subject role: a content LoRA named here puts the Subject picture in as Picture 1 ("" is off)
+      if (typeof t.content_lora !== "string") t.content_lora = "";
+      if (!Number.isFinite(+t.content_strength)) t.content_strength = 1;
+      if (!Number.isFinite(+t.hold_until)) t.hold_until = 1;
     }
     if (name === "editor_src") {
       t.on = true;                                         // the stages' switches decide
@@ -18832,6 +18836,7 @@ function mossMoodTabs(node, body) {
     `Batch: ${!t.on ? "Off" : t.random ? "Random" : `${n} of ${t.images.length} Image${t.images.length === 1 ? "" : "s"}`}`,
     `LoRA: ${t.lora ? loraShort : "None"}`,
     `Strength: ${Number(t.lora_strength).toFixed(2)}`,
+    `Subject: ${t.content_lora ? `On at ${Number(t.content_strength).toFixed(2)}` : "Off"}`,
   ]) {
     const c = document.createElement("span");
     c.className = "rn-ws-chip";
@@ -18866,8 +18871,9 @@ function mossMoodTabs(node, body) {
   card.appendChild(ch);
   const note = document.createElement("div");
   note.className = "rn-ws-note";
-  note.textContent = "The selected pictures go to the model as image 1 to image 4, each at 512 px. The edit "
-                   + "LoRA teaches the model to read them; the lead names them before your prompt.";
+  note.textContent = "The selected pictures go to the model as references, four at most. The Look LoRA carries "
+                   + "their style onto your prompt; with a Content LoRA named, the Subject tab's picture goes "
+                   + "first and is carried into the scene. The role line naming them is written for you.";
   card.appendChild(note);
 
   const fileRow = document.createElement("div");
@@ -18875,7 +18881,7 @@ function mossMoodTabs(node, body) {
   fileRow.title = "The multi-reference edit LoRA, on the model for this render. None sends the pictures alone.";
   const fl = document.createElement("span");
   fl.className = "k";
-  fl.textContent = "LoRA";
+  fl.textContent = "Look LoRA";
   const fi = document.createElement("input");
   fi.type = "text";
   fi.className = "rn-ws-filebox";
@@ -18890,18 +18896,62 @@ function mossMoodTabs(node, body) {
   sRow.className = "rn-ws-row";
   const sl = document.createElement("span");
   sl.className = "rn-ws-note";
-  sl.textContent = "Strength";
+  sl.textContent = "Look Strength";
   const si = document.createElement("input");
   si.type = "number";
   si.min = 0; si.max = 2; si.step = 0.05;
   si.value = Number(t.lora_strength).toFixed(2);
-  si.title = "The LoRA's weight on the model. Its author used 1.0 for several references.";
+  si.title = "How strongly the look is carried. 1.0 is what the Look LoRA was trained at.";
   si.addEventListener("change", () => {
     const v = parseFloat(si.value);
     if (Number.isFinite(v)) { t.lora_strength = Math.max(0, Math.min(2, v)); writeCfg(node); render(node); }
   });
   sRow.append(sl, si);
   card.appendChild(sRow);
+
+  // the subject role: a Content LoRA named here puts the Subject tab's picture first; empty is off
+  const cRow = document.createElement("div");
+  cRow.className = "rn-ws-filerow";
+  cRow.title = "The LoRA that carries the Subject tab's picture into the scene. Empty: the look only.";
+  const cl = document.createElement("span");
+  cl.className = "k";
+  cl.textContent = "Content LoRA";
+  const ci = document.createElement("input");
+  ci.type = "text";
+  ci.className = "rn-ws-filebox";
+  ci.dataset.choice = "moss_mood_content";
+  ci.value = t.content_lora || "";
+  ci.placeholder = "None: look only";
+  makePicker(ci, () => MODEL_LISTS?.loras || [], (v) => { t.content_lora = v || ""; writeCfg(node); render(node); },
+             { current: () => t.content_lora || "", emptyLabel: "none", recent: "loras" });
+  cRow.append(cl, ci);
+  card.appendChild(cRow);
+
+  // number rows: the content dial and when the pictures stop steering
+  const numRow = (label, key, lo, hi, step, tip, choice) => {
+    const r = document.createElement("div");
+    r.className = "rn-ws-row";
+    const l = document.createElement("span");
+    l.className = "rn-ws-note";
+    l.textContent = label;
+    const i = document.createElement("input");
+    i.type = "number";
+    i.min = lo; i.max = hi; i.step = step;
+    i.value = Number(t[key]).toFixed(2);
+    i.title = tip;
+    i.dataset.choice = choice;
+    i.addEventListener("change", () => {
+      const v = parseFloat(i.value);
+      if (Number.isFinite(v)) { t[key] = Math.max(lo, Math.min(hi, v)); writeCfg(node); render(node); }
+    });
+    r.append(l, i);
+    card.appendChild(r);
+  };
+  numRow("Content Strength", "content_strength", 0, 2, 0.05,
+         "How strongly the subject is carried. 1.0 is what the Content LoRA was trained at.", "moss_mood_content_strength");
+  numRow("Hold Until", "hold_until", 0.05, 1, 0.05,
+         "When the pictures stop steering, as a share of the steps. 1.0 is all the way; lower lets your prompt "
+         + "finish the picture freely.", "moss_mood_hold");
 
   // the layout the LoRA was trained with: how its references reach the model
   const yRow = document.createElement("div");
@@ -18926,14 +18976,15 @@ function mossMoodTabs(node, body) {
 
   const ll = document.createElement("div");
   ll.className = "rn-ws-note";
-  ll.textContent = "Lead: the words put before your prompt. {images} becomes \"Picture 1, Picture 2 and Picture 3\", "
-                 + "{n} the count. Empty sends your prompt alone.";
+  ll.textContent = "Lead: the words put before your prompt. Left as it is, or empty, the role line the LoRAs were "
+                 + "trained with is written for you. Your own words replace it; {images} becomes \"Picture 1, "
+                 + "Picture 2 and Picture 3\", {n} the count.";
   card.appendChild(ll);
   const lead = document.createElement("textarea");
   lead.className = "rn-ws-vsp";
   lead.style.cssText = "min-height:44px";
   lead.value = t.lead;
-  lead.placeholder = "Your prompt alone";
+  lead.placeholder = "The role line, written for you";
   lead.addEventListener("change", () => { t.lead = lead.value; writeCfg(node); });
   card.appendChild(lead);
   body.appendChild(card);

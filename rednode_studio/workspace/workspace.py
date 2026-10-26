@@ -495,7 +495,10 @@ MULTI_TABS = ("moodboard", "moss_mood") + TEXT_TABS
 # Detailer pass afterwards. Its selected pictures go to the model as the references of core's edit encoder
 # (image 1, image 2 ...) with the multi-reference edit LoRA on the model, and a lead names them before the prompt.
 # Nothing happens on any other rig: the Krea 2 Moodboard is Krea 2's style authority, this one is MOSS's.
-MOSS_MOOD_LORA = "moss_mood_v1_3000.safetensors"   # our look LoRA (hub projects/lora-training/moss_moodboard)
+MOSS_MOOD_LORA = "moss_mood_v1_5000.safetensors"   # our look LoRA (hub projects/lora-training/moss_moodboard)
+# our content LoRA: named here, it turns the subject role on (the Subject tab's picture becomes Picture 1);
+# empty, the tab carries the look only. The tab starts empty: the name is the switch.
+MOSS_CONTENT_LORA = "moss_content_v1_3000.safetensors"
 MOSS_MOOD_LEAD = "In the look of {images}: "       # the role line it was trained with
 # core's edit layouts: which one a LoRA was trained with decides how its references reach the model. Ours and
 # every ai-toolkit one use "ai-toolkit" (references through the encoder's vision tower too, reference cache on);
@@ -1226,6 +1229,17 @@ def parse_config(config_json):
             tabs[name]["lead"] = str(t["lead"] if t.get("lead") is not None else MOSS_MOOD_LEAD)
             # the layout the LoRA was trained with (core's edit_format); anything else is the default
             tabs[name]["layout"] = t.get("layout") if t.get("layout") in MOSS_MOOD_LAYOUTS else MOSS_MOOD_LAYOUT
+
+            def _f(key, lo, hi, default):
+                try:
+                    return max(lo, min(hi, float(t.get(key, default))))
+                except (TypeError, ValueError):
+                    return default
+            # the subject role: a content LoRA named here puts the Subject tab's picture in as Picture 1
+            tabs[name]["content_lora"] = str(t.get("content_lora") or "").strip()
+            tabs[name]["content_strength"] = _f("content_strength", 0.0, 2.0, 1.0)
+            # when the pictures stop steering, as a share of the steps (1.0 = all the way)
+            tabs[name]["hold_until"] = _f("hold_until", 0.05, 1.0, 1.0)
         if name == "subject":
             # THE OTHER PEOPLE, picked in order in the same gallery: person 2, 3 and on.
             # sel stays the main subject, so everything that reads it is unchanged.
@@ -3809,6 +3823,12 @@ class RedNodeStudioWorkspace:
                 moss_refs = [load_image(_mm["images"][i], MOSS_MOOD_PX) for i in _mm_picks]
                 print("[RedNode Workspace] MOSS Moodboard: %d picture(s) as references: %s"
                       % (len(moss_refs), ", ".join(_mm["images"][i] for i in _mm_picks)), flush=True)
+        # the subject role: with a content LoRA named on the tab, the Subject tab's picture is Picture 1
+        moss_subject = []
+        if MOSS_MOOD_ON and _mm["on"] and _mm.get("content_lora") and subject is not None:
+            moss_subject = [subject]
+            print("[RedNode Workspace] MOSS Moodboard: the Subject picture is Picture 1 (%s)" % _mm["content_lora"],
+                  flush=True)
 
         # the other people: picked in order in the Subject gallery, then any left on the
         # old Person 2 and Person 3 galleries of a workflow saved before they merged
@@ -5087,21 +5107,22 @@ class RedNodeStudioWorkspace:
                         negative_prompt=(_prow or {}).get("negative", ""),
                         vae=vae if vae is not None else rig_vae,
                         workspace=workspace)
-                elif moss_refs and _rig_is_moss:
-                    # THE MOSS MOODBOARD: the pictures ride core's edit encoder as image 1 onward, the lead
-                    # names them before the prompt, the edit LoRA goes on the model (model side, a clone)
-                    _mm_text = moss_mood_text(_mm["lead"], len(moss_refs), (_prow or {}).get("text", ""))
-                    positive = moss_mood_encode(_enc_clip, vae if vae is not None else rig_vae, _mm_text, moss_refs,
-                                                layout=_mm.get("layout") or MOSS_MOOD_LAYOUT)
-                    negative = plain_encode(_enc_clip, (_prow or {}).get("negative", ""))
-                    if model is not None and _mm["lora"]:
-                        from ..detailer.refine_pipeline import _pass_lora
-                        model = _pass_lora(model, _mm["lora"], _mm["lora_strength"])
-                    print("[RedNode Workspace] MOSS Moodboard encode: %d reference(s)%s"
-                          % (len(moss_refs), (", LoRA %s at %.2f" % (_mm["lora"], _mm["lora_strength"]))
-                             if (model is not None and _mm["lora"]) else ", no LoRA"), flush=True)
-                    _run.note("MOSS Moodboard: %d reference(s)%s" % (
-                        len(moss_refs), (", LoRA at %.2f" % _mm["lora_strength"]) if (model is not None and _mm["lora"]) else ""))
+                elif (moss_refs or moss_subject) and _rig_is_moss:
+                    # THE MOSS MOODBOARD: the subject (Picture 1, with the content LoRA) and the moodboard
+                    # pictures (the look LoRA) ride core's edit encoder; the same code as the standalone node
+                    from ..edit.moss_moodboard_node import moss_build
+                    # the default lead, or none, gives the built role line; a lead of your own is used as written
+                    _lead = str(_mm["lead"] or "")
+                    _lead = ("" if _lead.strip() in ("", MOSS_MOOD_LEAD.strip())
+                             else moss_mood_text(_lead, len(moss_subject) + len(moss_refs), ""))
+                    model, positive, negative, _mm_text = moss_build(
+                        model, _enc_clip, vae if vae is not None else rig_vae, (_prow or {}).get("text", ""),
+                        moss_subject, moss_refs, look_lora=_mm["lora"], look_strength=_mm["lora_strength"],
+                        content_lora=_mm.get("content_lora", ""), content_strength=_mm.get("content_strength", 1.0),
+                        hold_until=_mm.get("hold_until", 1.0), layout=_mm.get("layout") or MOSS_MOOD_LAYOUT,
+                        negative=(_prow or {}).get("negative", ""), lead=_lead, who="RedNode Workspace")
+                    _run.note("MOSS Moodboard: %s%d look picture(s)" % (
+                        "subject + " if moss_subject else "", len(moss_refs)))
                 else:
                     positive = plain_encode(_enc_clip, (_prow or {}).get("text", ""))
                     negative = plain_encode(_enc_clip, (_prow or {}).get("negative", ""))
