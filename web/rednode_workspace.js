@@ -18864,7 +18864,7 @@ function mossMoodTabs(node, body) {
   }
   galleryBody(node, body, "moss_mood", IMAGE_TABS.moss_mood, { multi: true, layout: "tabs" });
 
-  // the roles, their LoRAs and dials, your own words, and what is sent: one card under the grid
+  // the roles, their dials, your own words, what is sent; the LoRA files and layout in a fold: one card
   const card = document.createElement("div");
   card.className = "rn-ws-card";
   const ch = document.createElement("div");
@@ -18895,81 +18895,45 @@ function mossMoodTabs(node, body) {
     roleBtn("Content", "content_on", "moss_mood_role_content", "Carry the Subject tab's picture into the scene."));
   card.appendChild(roles);
 
-  const fileRow = (label, key, choice, tip, dim) => {
+  // the dials: the pack's dial row, a drag bar with its value beside it
+  const dial = (label, key, lo, hi, step, tip, choice, dim) => {
     const r = document.createElement("div");
-    r.className = "rn-ws-filerow";
+    r.className = "rn-ws-dial";
     r.title = tip;
     if (dim) r.style.opacity = "0.45";
     const l = document.createElement("span");
-    l.className = "k";
+    l.className = "lab";
     l.textContent = label;
-    const i = document.createElement("input");
-    i.type = "text";
-    i.className = "rn-ws-filebox";
-    i.dataset.choice = choice;
-    i.value = t[key] || "";
-    i.placeholder = "None";
-    makePicker(i, () => MODEL_LISTS?.loras || [], (v) => { t[key] = v || ""; writeCfg(node); render(node); },
-               { current: () => t[key] || "", emptyLabel: "none", recent: "loras" });
-    r.append(l, i);
+    const rng = document.createElement("input");
+    rng.type = "range";
+    rng.min = lo; rng.max = hi; rng.step = step;
+    rng.value = String(t[key]);
+    rng.dataset.choice = choice;
+    const val = document.createElement("input");
+    val.type = "number";
+    val.className = "val";
+    val.min = lo; val.max = hi; val.step = step;
+    val.value = Number(t[key]).toFixed(2);
+    const commit = (v) => {
+      if (!Number.isFinite(v)) return;
+      t[key] = Math.max(lo, Math.min(hi, v));
+      writeCfg(node); render(node);
+    };
+    rng.addEventListener("input", () => { val.value = Number(rng.value).toFixed(2); });
+    rng.addEventListener("change", () => commit(parseFloat(rng.value)));
+    val.addEventListener("change", () => commit(parseFloat(val.value)));
+    r.append(l, rng, val);
     card.appendChild(r);
   };
-  const numRow = (label, key, lo, hi, step, tip, choice, dim) => {
-    const r = document.createElement("div");
-    r.className = "rn-ws-row";
-    if (dim) r.style.opacity = "0.45";
-    const l = document.createElement("span");
-    l.className = "rn-ws-note";
-    l.style.cssText = "flex:none;width:150px";      // the boxes line up with the LoRA rows above
-    l.textContent = label;
-    const i = document.createElement("input");
-    i.type = "number";
-    i.min = lo; i.max = hi; i.step = step;
-    i.value = Number(t[key]).toFixed(2);
-    i.title = tip;
-    i.dataset.choice = choice;
-    i.addEventListener("change", () => {
-      const v = parseFloat(i.value);
-      if (Number.isFinite(v)) { t[key] = Math.max(lo, Math.min(hi, v)); writeCfg(node); render(node); }
-    });
-    r.append(l, i);
-    card.appendChild(r);
-  };
-  fileRow("Look LoRA", "lora", "moss_mood_look", "The LoRA that carries the look. None sends the pictures alone.",
-          !t.look_on);
-  numRow("Look Strength", "lora_strength", 0, 2, 0.05,
-         "How strongly the look is carried. 1.0 is what the Look LoRA was trained at.", "moss_mood_look_strength",
-         !t.look_on);
-  fileRow("Content LoRA", "content_lora", "moss_mood_content",
-          "The LoRA that carries the Subject tab's picture into the scene.", !t.content_on);
-  numRow("Content Strength", "content_strength", 0, 2, 0.05,
-         "How strongly the subject is carried. 1.0 is what the Content LoRA was trained at.",
-         "moss_mood_content_strength", !t.content_on);
-  numRow("Hold Until", "hold_until", 0.05, 1, 0.05,
-         "When the pictures stop steering, as a share of the steps. 1.0 is all the way; lower lets your prompt "
-         + "finish the picture freely.", "moss_mood_hold");
-
-  // the layout the LoRA was trained with: how its references reach the model
-  const yRow = document.createElement("div");
-  yRow.className = "rn-ws-row";
-  const yl = document.createElement("span");
-  yl.className = "rn-ws-note";
-  yl.style.cssText = "flex:none;width:150px";
-  yl.textContent = "Layout";
-  const ys = document.createElement("select");
-  ys.className = "rn-ws-sel";
-  ys.dataset.choice = "moss_mood_layout";
-  for (const name of MOSS_MOOD_LAYOUTS) {
-    const o = document.createElement("option");
-    o.value = name; o.textContent = name;
-    if (name === t.layout) o.selected = true;
-    ys.appendChild(o);
-  }
-  ys.title = "The edit layout the LoRA was trained with. Ours and every ai-toolkit LoRA: ai-toolkit. "
-           + "The Chenkin-x Moss-Image-Edit LoRA: Moss-Image-Edit.";
-  ys.addEventListener("change", () => { t.layout = ys.value; writeCfg(node); });
-  yRow.append(yl, ys);
-  card.appendChild(yRow);
+  dial("Look Strength", "lora_strength", 0, 2, 0.05,
+       "How strongly the look is carried. 1.0 is what the Look LoRA was trained at.", "moss_mood_look_strength",
+       !t.look_on);
+  dial("Content Strength", "content_strength", 0, 2, 0.05,
+       "How strongly the subject is carried. 1.0 is what the Content LoRA was trained at.",
+       "moss_mood_content_strength", !t.content_on);
+  dial("Hold Until", "hold_until", 0.05, 1, 0.05,
+       "When the pictures stop steering, as a share of the steps. 1.0 is all the way; lower lets your prompt "
+       + "finish the picture freely.", "moss_mood_hold");
 
   // your own words, after the prompt
   const il = document.createElement("div");
@@ -18998,6 +18962,64 @@ function mossMoodTabs(node, body) {
   sv.style.cssText = "font-style:italic;opacity:.85";
   sv.textContent = "Sent: " + (sent.length > 220 ? sent.slice(0, 220) + "..." : sent);
   card.appendChild(sv);
+
+  // the LoRA files and the layout: set once, so folded away; the fold remembers itself on the node
+  const filesOpen = !!node.properties?.rn_moss_files_open;
+  const fh = document.createElement("button");
+  fh.className = "rn-ws-btn";
+  fh.dataset.choice = "moss_mood_files";
+  fh.style.cssText = "width:auto;padding:3px 10px;font-size:11.5px;margin-top:6px;align-self:flex-start";
+  fh.textContent = (filesOpen ? "▾ " : "▸ ") + "LoRA Files And Layout";
+  fh.title = "Which LoRA files carry the look and the content, and the edit layout they were trained with.";
+  fh.onclick = () => {
+    node.properties = node.properties || {};
+    node.properties.rn_moss_files_open = !filesOpen;
+    render(node);
+  };
+  card.appendChild(fh);
+  if (filesOpen) {
+    const fileRow = (label, key, choice, tip) => {
+      const r = document.createElement("div");
+      r.className = "rn-ws-filerow";
+      r.title = tip;
+      const l = document.createElement("span");
+      l.className = "k";
+      l.textContent = label;
+      const i = document.createElement("input");
+      i.type = "text";
+      i.className = "rn-ws-filebox";
+      i.dataset.choice = choice;
+      i.value = t[key] || "";
+      i.placeholder = "None";
+      makePicker(i, () => MODEL_LISTS?.loras || [], (v) => { t[key] = v || ""; writeCfg(node); render(node); },
+                 { current: () => t[key] || "", emptyLabel: "none", recent: "loras" });
+      r.append(l, i);
+      card.appendChild(r);
+    };
+    fileRow("Look LoRA", "lora", "moss_mood_look", "The LoRA that carries the look. None sends the pictures alone.");
+    fileRow("Content LoRA", "content_lora", "moss_mood_content",
+            "The LoRA that carries the Subject tab's picture into the scene.");
+    const yRow = document.createElement("div");
+    yRow.className = "rn-ws-row";
+    const yl = document.createElement("span");
+    yl.className = "rn-ws-note";
+    yl.style.cssText = "flex:none;width:150px";
+    yl.textContent = "Layout";
+    const ys = document.createElement("select");
+    ys.className = "rn-ws-sel";
+    ys.dataset.choice = "moss_mood_layout";
+    for (const name of MOSS_MOOD_LAYOUTS) {
+      const o = document.createElement("option");
+      o.value = name; o.textContent = name;
+      if (name === t.layout) o.selected = true;
+      ys.appendChild(o);
+    }
+    ys.title = "The edit layout the LoRA was trained with. Ours and every ai-toolkit LoRA: ai-toolkit. "
+             + "The Chenkin-x Moss-Image-Edit LoRA: Moss-Image-Edit.";
+    ys.addEventListener("change", () => { t.layout = ys.value; writeCfg(node); });
+    yRow.append(yl, ys);
+    card.appendChild(yRow);
+  }
   body.appendChild(card);
 }
 
