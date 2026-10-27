@@ -28,6 +28,11 @@ format matters: **version** then a date, notes below until the next bold line.
   - A starter workflow, RedNode MOSS Remake, with a Realistic and an Anime branch on one switch and
     its example picture. It needs nothing beyond ComfyUI and RedNode Studio.
   - The node needs a ComfyUI with MOSS-Image; on an older one it is left out and the console says so.
+- Img2Img and Upscale: the folder batch feeds a Queue, as on MOSS Remake. Add All or Add Selected
+  puts each picture on the Queue with the settings as they are now; Img2Img takes Repeats Per
+  Picture. Runs go to ComfyUI one at a time and can be reordered, held or removed, and each folder
+  picture shows how often it has run and its earlier results. The Run page's folder button adds the
+  Img2Img batch to its Queue.
 - Models tab: MOSS-Image as a one-click family on Setup, its files found by name.
 - Sampler dials: Skip Layer Guidance as a rig dial; the MOSS-Image family sets it up on its own.
 - LoRA lists: a MOSS-Image filter.

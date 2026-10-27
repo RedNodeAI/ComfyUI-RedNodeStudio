@@ -356,8 +356,9 @@ sections.
 
 **Img2Img.** A source picture and the pass over it. At one pass, Denoise and Scale sit right
 under the Source picture, so the common case needs no second tab. With several passes each one
-can have its own denoise and its own scale on the Passes tab instead, and a folder of pictures can
-run as a batch. Its Auto prompt page also holds IMAGE TO TEXT: Style,
+can have its own denoise and its own scale on the Passes tab instead. A folder of pictures adds to
+the Queue, one run per picture with Repeats Per Picture, each waiting with the settings it was added
+with. Its Auto prompt page also holds IMAGE TO TEXT: Style,
 Subject and Scene galleries whose pictures are only described in words, never sent to the model,
 so a look, a person or a place can steer any rig's prompt.
 
@@ -369,7 +370,8 @@ so a look, a person or a place can steer any rig's prompt.
 gallery and one choice for Re-angle and Swap together: edit the gallery picture, or render
 first and edit the new render. The edited picture is the image output. **Upscale** runs one upscale
 on one picture or a folder, SeedVR2, VOSR 2.0 or the tiled one, with a fit step first and a before
-and after in the result, and it can take its picture from the Source gallery. **Re-angle** re-shoots the picture from another viewpoint with the
+and after in the result; a folder adds to the Queue, where waiting runs can be reordered, held or
+removed, and it can take its picture from the Source gallery. **Re-angle** re-shoots the picture from another viewpoint with the
 multi-angle edit model, from three bands or from the Camera tab's studio. **Swap** puts a face, head
 or whole person onto the picture: the Subject's, another picked person's, or a picture from Swap's
 own gallery, with a Fast switch for the Lightning LoRA. They run in the order Re-angle, Re-render and

@@ -16,6 +16,7 @@ import { runTabBody, RUN_CSS, runLit, railRunState, listenRun, configHost, queue
          RUN_SUBS } from "./rednode_ws_run.js";
 import { overviewBody, OVERVIEW_CSS, boxSwitches } from "./rednode_ws_overview.js";
 import { upscaleBody } from "./rednode_ws_upscale.js";
+import { queueBatchBox, queuePage, queueView, queueCopyConfig, queueSeed } from "./rednode_ws_queue.js";
 import { picInfoBody } from "./rednode_ws_picinfo.js";
 import { batchStrip, sourceSwitch, sourceView,
          batchState, waitForRun } from "./rednode_ws_batch.js";
@@ -16931,14 +16932,12 @@ function i2iTabs(node, body) {
     // ONE SOURCE BOX AT A TIME. The gallery and the folder look alike stacked, and
     // the page is long. A VIEW switch: Queue still renders from the gallery and
     // the folder still runs from its own buttons, whichever is showing.
-    const view = sourceSwitch(node, body, "i2i", "Gallery");
+    const view = sourceSwitch(node, body, "i2i", "Gallery", null, [], [queueView(node, "i2i")]);
+    // the Queue is the runs alone: each one carries the settings it was added with
+    if (view === "queue") { queuePage(node, "i2i", body, i2iQueueSpec); return; }
     if (view === "own") galleryBody(node, body, "i2i", IMAGE_TABS.i2i, { layout: "tabs" });
-    else {
-    // THE SAME FOLDER BATCH the Upscale page uses, under the gallery it feeds. An
-    // Img2Img run is an ordinary Queue, so a batch is that queue once per picture
-    // with the gallery pointed at each in turn, in the QUEUED copy only.
-      batchStrip(node, "i2i", body, i2iBatchOpts(node));
-    }
+    // the folder feeds the Queue: one ordinary run per picture, the gallery pointed at it in the queued copy only
+    else queueBatchBox(node, "i2i", body, i2iQueueSpec);
     i2iQuickDials(node, body, t);
     // a personal-only extension may add its own card under the source
     window.rnLocalSourceUI?.(node, body, t, { write: () => writeCfg(node), redraw: () => render(node) });
@@ -18929,13 +18928,11 @@ function mossMoodTabs(node, body) {
     body.appendChild(note);
   }
   // the gallery or the folder batch, one at a time, as on the other picture tabs
-  const view = sourceSwitch(node, body, "moss_mood", "Gallery", null, [],
-    [["queue", `Queue (${mossLineCount(node)})`, "The runs waiting, the one on now and the ones done: reorder, hold "
-      + "or remove them."]]);
+  const view = sourceSwitch(node, body, "moss_mood", "Gallery", null, [], [queueView(node, "moss_mood")]);
   // the Queue is the runs alone: each one carries the settings it was added with
-  if (view === "queue") { mossQueuePage(node, body); return; }
+  if (view === "queue") { queuePage(node, "moss_mood", body, mossQueueSpec); return; }
   if (view === "own") galleryBody(node, body, "moss_mood", IMAGE_TABS.moss_mood, { multi: true, layout: "tabs" });
-  else mossBatchBox(node, body, t);
+  else queueBatchBox(node, "moss_mood", body, mossQueueSpec);
   if (!MODEL_LISTS) fetchModelLists().then(() => render(node));
 
   // the roles, their dials, your own words, what is sent; the LoRA files and layout in a fold: one card
@@ -23545,370 +23542,46 @@ export function editorBatchOpts(node) {
   };
 }
 
-// THE MOSS MOODBOARD'S FOLDER BATCH AND ITS QUEUE. The folder adds runs to the queue, each a snapshot of the
-// prompt as it was when added (the folder picture as the moodboard's picture 1, alone; each repeat on the next
-// seed unless the seed is random), so settings can change and another batch be added behind. The queue hands one
-// run to ComfyUI at a time and waits for it to end, so waiting runs can be reordered, held or removed. It lives in
-// the page (a reload empties it); what each folder picture made is kept on the node (rn_moss_hist), a few each.
-const MOSS_HIST_KEEP = 8;
-async function mossBatchBase(node) {
-  const { output } = await app.graphToPrompt();
-  const wsKey = promptKeyFor(output, node);
-  if (!wsKey) throw new Error("the Workspace is not in the queued graph");
-  return { pruned: pruneToNode(output, wsKey), wsKey };
-}
-function mossBatchCopy({ pruned, wsKey }, file, k) {
-  const p = JSON.parse(JSON.stringify(pruned));
-  const c = JSON.parse(p[wsKey].inputs.config || "{}");
-  const t2 = (c.tabs ||= {}).moss_mood ||= {};
-  t2.on = true;
-  t2.images = [file];
-  t2.sel = [0];
-  t2.random = false;
-  const m = c.models ||= {};
-  if (k > 0 && !m.seed_random) m.seed = ((Number(m.seed) || 0) + k) % 4294967296;
-  p[wsKey].inputs.config = JSON.stringify(c);
-  return { prompt: p, seed: m.seed_random ? "Random" : m.seed };
-}
-async function mossQueue(prompt) {
-  const res = await api.fetchApi("/prompt", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt, client_id: api.clientId ?? api.socket?.clientId }),
-  });
-  const d = await res.json().catch(() => ({}));
-  if (!res.ok || d.error) throw new Error(d.error?.message || d.error || `queue refused it (${res.status})`);
-  return String(d.prompt_id || "");
-}
-const mossRepeats = (node) => Math.max(1, Math.min(20, Math.round(+node._rnCfg.tabs.moss_mood.batch_repeats || 1)));
-function mossBatchPrecheck(node) {
-  const t = node._rnCfg.tabs.moss_mood;
-  if (!t.on) return "The MOSS Remake is switched off. Switch it on, then add the batch again.";
-  if (!t.look_on) return "Look is off, so the folder pictures would not be sent. Turn Look on first.";
-  return "";
-}
-const mossLine = (node) => (node._rnMossLine ||= []);
-const mossDone = (node) => (node._rnMossDone ||= []);
-const mossHist = (node) => ((node.properties ||= {}).rn_moss_hist ||= {});
-const mossLineCount = (node) => mossLine(node).length + (node._rnMossNow ? 1 : 0);
-const mossShort = (f) => String(f).split(/[\\/]/).pop();
-const mossFileUrl = (r, px) => {
-  const q = new URLSearchParams({ filename: r.filename || "", subfolder: r.subfolder || "", type: r.type || "output" });
-  return api.apiURL(px ? `/rednode/thumb?${q}&px=${px}` : `/view?${q}`);
+// THE FOLDER BATCHES THAT FEED THE QUEUE (rednode_ws_queue.js): each tab's copy puts the folder picture in, alone,
+// and a seeded tab takes Repeats Per Picture
+const queueRepeats = (key) => ({
+  get: (node) => node.properties?.rn_batch_repeats?.[key] || 1,
+  set: (node, n) => { ((node.properties ||= {}).rn_batch_repeats ||= {})[key] = n; },
+});
+export const mossQueueSpec = {
+  choice: "moss_mood",
+  precheck: (node) => {
+    const t = node._rnCfg.tabs.moss_mood;
+    if (!t.on) return "The MOSS Remake is switched off. Switch it on, then add the batch again.";
+    if (!t.look_on) return "Look is off, so the folder pictures would not be sent. Turn Look on first.";
+    return "";
+  },
+  repeats: { get: (node) => node._rnCfg.tabs.moss_mood.batch_repeats,
+             set: (node, n) => { node._rnCfg.tabs.moss_mood.batch_repeats = n; } },
+  loadImages: (node) => !!node._rnCfg.tabs.moss_mood.on,
+  copy: (node, base, file, k) => queueCopyConfig(base, (c) => {
+    const t2 = (c.tabs ||= {}).moss_mood ||= {};
+    t2.on = true;
+    t2.images = [file];
+    t2.sel = [0];
+    t2.random = false;
+    return { seed: queueSeed(c, k) };
+  }),
 };
-const mossShowQueue = (node) => sourceView(node, "moss_mood", [["queue"]]) === "queue"
-  && node._rnTab === "moss_mood";
-
-async function mossAddToLine(node, order) {
-  const why = mossBatchPrecheck(node);
-  if (why) { alert(why); return; }
-  const st = batchState(node, "moss_mood");
-  if (!order.length) return;
-  const reps = mossRepeats(node);
-  const base = await mossBatchBase(node);
-  let n = 0;
-  for (const i of order) {
-    for (let k = 0; k < reps; k++) {
-      const { prompt, seed } = mossBatchCopy(base, st.files[i], k);
-      mossLine(node).push({ qid: `m${Date.now().toString(36)}${(n++).toString(36)}`, file: st.files[i],
-                            rep: k + 1, reps, seed, prompt, held: false });
-    }
-  }
-  advanceSeeds(base.pruned, Object.keys(base.pruned));
-  st.note = `Added ${n} run${n === 1 ? "" : "s"} to the queue: ${order.length} picture${order.length === 1 ? "" : "s"}`
-          + (reps > 1 ? ` x ${reps}` : "") + ". Change settings and add again to queue another batch.";
-  render(node);
-  mossLineAdvance(node);
-}
-// the picture a finished run made, as the run page ranks them: a saved copy, then a preview, then the kept result
-async function mossRunPicture(pid) {
-  const res = await api.fetchApi(`/history/${encodeURIComponent(pid)}`);
-  const d = await res.json().catch(() => ({}));
-  let best = null, rank = -1;
-  for (const o of Object.values(d?.[pid]?.outputs || {})) {
-    for (const [k, rk] of [["rn_run_images", 5], ["images", 1], ["rn_final_images", 0]]) {
-      const arr = o?.[k];
-      if (Array.isArray(arr) && arr.length && rk > rank) { best = arr[0]; rank = rk; }
-    }
-  }
-  return best ? { filename: best.filename, subfolder: best.subfolder || "", type: best.type || "output" } : null;
-}
-function mossLineAdvance(node) {
-  if (node._rnMossNow || node.properties?.rn_moss_paused) return;
-  const line = mossLine(node);
-  const next = line.find((x) => !x.held);
-  if (!next) return;
-  line.splice(line.indexOf(next), 1);
-  node._rnMossNow = next;
-  next.state = "Queued";
-  if (mossShowQueue(node)) render(node);
-  (async () => {
-    let ok = false, why = "";
-    try {
-      next.pid = await mossQueue(next.prompt);
-      next.state = "Running";
-      if (mossShowQueue(node)) render(node);
-      ({ ok, why } = await waitForRun(next.pid));
-    } catch (e) {
-      why = e?.message || String(e);
-    }
-    const st = batchState(node, "moss_mood");
-    const i = st.files.indexOf(next.file);
-    const rec = { file: next.file, rep: next.rep, reps: next.reps, seed: next.seed, ok, why, ts: Date.now() };
-    if (ok) {
-      try { rec.result = await mossRunPicture(next.pid); } catch (e) { rec.result = null; }
-      if (rec.result) {
-        const h = mossHist(node);
-        (h[next.file] ||= []).unshift({ ...rec.result, ts: rec.ts });
-        h[next.file].length = Math.min(h[next.file].length, MOSS_HIST_KEEP);
-      }
-      if (i >= 0 && !st.done.includes(i)) st.done.push(i);
-      if (i >= 0) st.failed = st.failed.filter((x) => x !== i);
-    } else {
-      if (i >= 0 && !st.failed.includes(i)) { st.failed.push(i); st.why[i] = why || "the run failed"; }
-      // a stop or an error holds the queue, so the next run does not start on its heels
-      node.properties.rn_moss_paused = mossLine(node).length > 0;
-    }
-    mossDone(node).unshift(rec);
-    mossDone(node).length = Math.min(mossDone(node).length, 30);
-    node._rnMossNow = null;
-    render(node);
-    mossLineAdvance(node);
-  })();
-}
-
-export function mossBatchOpts(node) {
-  const hist = mossHist(node);
-  return {
-    title: "BATCH FOLDER",
-    runButtons: false,               // the folder adds to the Queue; the Queue runs them
-    loadImages: !!node._rnCfg.tabs.moss_mood.on,
-    badge: (f) => (hist[f]?.length ? String(hist[f].length) : ""),
-    peekExtra: (at, host) => {
-      const f = batchState(node, "moss_mood").files[at];
-      const runs = hist[f] || [];
-      const row = document.createElement("div");
-      row.style.cssText = "display:flex;flex-wrap:wrap;gap:3px";
-      row.dataset.choice = "moss_mood_peek_runs";
-      for (const r of runs) {
-        const im = document.createElement("img");
-        im.loading = "lazy";
-        im.src = mossFileUrl(r, 64);
-        im.title = `${new Date(r.ts).toLocaleString()}. Click to open it full size.`;
-        im.style.cssText = "width:32px;height:32px;object-fit:cover;border-radius:3px;cursor:pointer;"
-                         + "border:1px solid #2a2e35";
-        im.onclick = () => window.open(mossFileUrl(r), "_blank");
-        row.appendChild(im);
-      }
-      const cap = document.createElement("div");
-      cap.className = "hint";
-      cap.style.cssText = "font-size:10.5px";
-      cap.textContent = runs.length ? `Earlier runs (${runs.length})` : "No runs of this picture yet";
-      host.append(cap, row);
-    },
-  };
-}
-function mossBatchBox(node, body, t) {
-  batchStrip(node, "moss_mood", body, mossBatchOpts(node));
-  const st = batchState(node, "moss_mood");
-  const row = document.createElement("div");
-  row.className = "rn-ws-row";
-  row.style.cssText = "gap:8px;align-items:center;flex-wrap:wrap";
-  const lab = document.createElement("span");
-  lab.className = "rn-ws-note";
-  lab.style.cssText = "flex:none";
-  lab.textContent = "Repeats Per Picture";
-  const rep = document.createElement("input");
-  rep.type = "number";
-  rep.className = "rn-ws-filebox";
-  rep.style.cssText = "flex:none;width:64px";
-  rep.min = 1; rep.max = 20; rep.step = 1;
-  rep.value = String(mossRepeats(node));
-  rep.dataset.choice = "moss_mood_batch_repeats";
-  rep.title = "How many times each picture runs, each on the next seed, for more results from one picture.";
-  rep.addEventListener("change", () => {
-    t.batch_repeats = Math.max(1, Math.min(20, Math.round(+rep.value || 1)));
-    writeCfg(node); render(node);
-  });
-  const add = (label, choice, order, tip) => {
-    const q = document.createElement("button");
-    q.className = "rn-ws-btn";
-    q.style.cssText = "width:auto;padding:4px 14px;background:#2b3a4d;color:#cfe6ff;border-color:#3d5570";
-    q.textContent = label;
-    q.dataset.choice = choice;
-    q.disabled = !order.length;
-    q.title = tip;
-    q.onclick = () => mossAddToLine(node, order).catch((e) => alert(`Add To Queue failed: ${e.message}`));
-    return q;
-  };
-  const sel = [...(st.sel || [])].sort((x, y) => x - y);
-  row.append(lab, rep,
-    add("Add All To Queue", "moss_mood_batch_queue", st.files.map((_, i) => i),
-        "Add every picture to the Queue with the settings as they are now. Change settings and add again for "
-        + "another batch behind it."));
-  if (sel.length) {
-    row.appendChild(add(`Add Selected (${sel.length})`, "moss_mood_batch_queue_sel", sel,
-                        "Add the pictures you have selected to the Queue."));
-  }
-  const n = mossLineCount(node);
-  const qn = document.createElement("span");
-  qn.className = "hint";
-  qn.style.cssText = "font-size:11px";
-  qn.textContent = n ? `${n} in the Queue${node.properties?.rn_moss_paused ? ", paused" : ""}` : "The Queue is empty";
-  row.appendChild(qn);
-  body.appendChild(row);
-}
-function mossQueuePage(node, body) {
-  const line = mossLine(node), now = node._rnMossNow, paused = !!node.properties?.rn_moss_paused;
-  const card = document.createElement("div");
-  card.className = "rn-ws-card";
-  const ch = document.createElement("div");
-  ch.className = "ch";
-  ch.textContent = "QUEUE";
-  card.appendChild(ch);
-  const top = document.createElement("div");
-  top.className = "rn-ws-row";
-  top.style.cssText = "gap:6px;flex-wrap:wrap;align-items:center";
-  const tb = (label, choice, tip, fn, disabled) => {
-    const b = document.createElement("button");
-    b.className = "rn-ws-btn";
-    b.style.cssText = "width:auto;padding:3px 12px;flex:none";
-    b.textContent = label;
-    b.title = tip;
-    b.disabled = !!disabled;
-    b.dataset.choice = choice;
-    b.onclick = () => { fn(); render(node); };
-    top.appendChild(b);
-    return b;
-  };
-  tb(paused ? "Resume" : "Pause", "moss_q_pause",
-     paused ? "Hand the next waiting run over as soon as nothing runs." : "The run on now finishes; nothing else starts.",
-     () => { node.properties.rn_moss_paused = !paused; mossLineAdvance(node); });
-  tb("Clear Waiting", "moss_q_clear", "Take every waiting run off the Queue. The run on now carries on.", () => {
-    if (confirm(`Take all ${line.length} waiting runs off the Queue?`)) line.length = 0;
-  }, !line.length);
-  tb("Clear Done", "moss_q_cleardone", "Empty the list of finished runs. Each picture keeps its own earlier runs.",
-     () => { mossDone(node).length = 0; }, !mossDone(node).length);
-  const say = document.createElement("span");
-  say.className = "hint";
-  say.style.cssText = "font-size:11px";
-  say.textContent = `${line.length} waiting` + (paused ? ", paused" : "") + (now ? `, 1 ${now.state === "Running" ? "running" : "starting"}` : "");
-  top.appendChild(say);
-  card.appendChild(top);
-
-  const thumb = (url, px, title, onclick) => {
-    const im = document.createElement("img");
-    im.loading = "lazy";
-    im.src = url;
-    im.title = title || "";
-    im.style.cssText = `width:${px}px;height:${px}px;object-fit:cover;border-radius:4px;flex:none;`
-                     + "border:1px solid #2a2e35" + (onclick ? ";cursor:pointer" : "");
-    if (onclick) im.onclick = onclick;
-    return im;
-  };
-  const srcUrl = (f) => {
-    const name = String(f).replace(/\\/g, "/"), at = name.lastIndexOf("/");
-    return mossFileUrl({ filename: at < 0 ? name : name.slice(at + 1), subfolder: at < 0 ? "" : name.slice(0, at),
-                         type: "input" }, 80);
-  };
-  const rowOf = (item, label, extra) => {
-    const r = document.createElement("div");
-    r.className = "rn-ws-row rn-ws-mossq";
-    r.style.cssText = "gap:8px;align-items:center;padding:3px 0;border-top:1px solid #23262c";
-    r.appendChild(thumb(srcUrl(item.file), 40, item.file));
-    const t = document.createElement("span");
-    t.style.cssText = "flex:1;min-width:0;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
-    t.textContent = label;
-    r.appendChild(t);
-    for (const x of extra) r.appendChild(x);
-    card.appendChild(r);
-    return r;
-  };
-  const desc = (x) => `${mossShort(x.file)} · Repeat ${x.rep} Of ${x.reps} · Seed ${x.seed}`;
-  if (now) rowOf(now, `${now.state === "Running" ? "Running" : "Starting"}: ${desc(now)}`, []);
-  line.forEach((item, i) => {
-    const b = (label, tip, fn, disabled) => {
-      const x = document.createElement("button");
-      x.className = "rn-ws-btn";
-      x.style.cssText = "width:auto;padding:2px 9px;flex:none;font-size:11.5px";
-      x.textContent = label;
-      x.title = tip;
-      x.disabled = !!disabled;
-      x.onclick = () => { fn(); render(node); mossLineAdvance(node); };
-      return x;
-    };
-    const r = rowOf(item, `${i + 1}. ${desc(item)}${item.held ? " · Held" : ""}`, [
-      b("Up", "One place earlier", () => { line.splice(i, 1); line.splice(i - 1, 0, item); }, i === 0),
-      b("Down", "One place later", () => { line.splice(i, 1); line.splice(i + 1, 0, item); }, i === line.length - 1),
-      b(item.held ? "Release" : "Hold", item.held ? "Back in the Queue" : "Skipped until released",
-        () => { item.held = !item.held; }),
-      b("Remove", "Off the Queue", () => { line.splice(line.indexOf(item), 1); }),
-    ]);
-    r.dataset.choice = "moss_q_item";
-    if (item.held) r.style.opacity = "0.55";
-  });
-  if (!now && !line.length) {
-    const e = document.createElement("div");
-    e.className = "hint";
-    e.style.cssText = "font-size:11px;padding:4px 0";
-    e.textContent = "Nothing waiting. Add pictures from the Batch folder view: each run waits here with the settings "
-                  + "it was added with.";
-    card.appendChild(e);
-  }
-  const done = mossDone(node);
-  if (done.length) {
-    const dh = document.createElement("div");
-    dh.className = "rn-ws-note";
-    dh.style.cssText = "margin-top:6px";
-    dh.textContent = `Done (${done.length})`;
-    card.appendChild(dh);
-    for (const d of done) {
-      const res = d.result ? [thumb(mossFileUrl(d.result, 96), 48, "Click to open it full size",
-                                    () => window.open(mossFileUrl(d.result), "_blank"))] : [];
-      rowOf(d, `${d.ok ? "Done" : "Failed"}: ${desc(d)}${d.ok ? "" : ` · ${d.why || "the run failed"}`}`, res);
-    }
-  }
-  const hint = document.createElement("div");
-  hint.className = "hint";
-  hint.style.cssText = "font-size:11px;margin-top:4px";
-  hint.textContent = "One run goes to ComfyUI at a time, when the last one has ended. A stop or an error pauses the "
-                   + "Queue. The Queue lives in this page: a reload empties it.";
-  card.appendChild(hint);
-  body.appendChild(card);
-}
-
-export function i2iBatchOpts(node) {
-  const cfg = node._rnCfg;
-  return {
-    runLabel: "Run All Batch",
-    loadImages: !!cfg.tabs.i2i.on,
-    precheck: () => (cfg.tabs.i2i.on
-      ? "" : "Img2Img is switched off, so nothing would be rendered. Switch it on "
-           + "at the top of this tab, then run the batch again."),
-    onRun: async (file) => {
-      const { output } = await app.graphToPrompt();
-      const wsKey = promptKeyFor(output, node);
-      if (!wsKey) throw new Error("the Workspace is not in the queued graph");
-      const pruned = pruneToNode(output, wsKey);
-      const c = JSON.parse(pruned[wsKey].inputs.config || "{}");
-      const t2 = (c.tabs ||= {}).i2i ||= {};
-      t2.on = true;
-      t2.images = [file];        // this picture, this queue
-      t2.sel = 0;
-      t2.random = false;         // the dice would undo the point of a batch
-      pruned[wsKey].inputs.config = JSON.stringify(c);
-      advanceSeeds(pruned, Object.keys(pruned));
-      const res = await api.fetchApi("/prompt", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: pruned,
-                               client_id: api.clientId ?? api.socket?.clientId }),
-      });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok || d.error) {
-        throw new Error(d.error?.message || d.error || `queue refused it (${res.status})`);
-      }
-      return String(d.prompt_id || "");
-    },
-    };
-}
+// Img2Img: an ordinary run once per picture, the gallery pointed at it in the queued copy only
+export const i2iQueueSpec = {
+  choice: "i2i",
+  precheck: (node) => (node._rnCfg.tabs.i2i.on ? ""
+    : "Img2Img is switched off, so nothing would be rendered. Switch it on at the top of this tab, then add the "
+      + "batch again."),
+  repeats: queueRepeats("i2i"),
+  loadImages: (node) => !!node._rnCfg.tabs.i2i.on,
+  copy: (node, base, file, k) => queueCopyConfig(base, (c) => {
+    const t2 = (c.tabs ||= {}).i2i ||= {};
+    t2.on = true;
+    t2.images = [file];
+    t2.sel = 0;
+    t2.random = false;         // the dice would undo the point of a batch
+    return { seed: queueSeed(c, k) };
+  }),
+};

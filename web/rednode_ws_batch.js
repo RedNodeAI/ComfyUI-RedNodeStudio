@@ -700,8 +700,7 @@ export function sourceSwitch(node, host, key, ownLabel, onPick, extras = [], aft
     ["own", ownLabel, `Show ${ownLabel.toLowerCase()}. An ordinary Queue always `
       + "renders from this one."],
     ...extras,
-    ["batch", "Batch folder", "Show the folder batch. It runs from its own buttons, "
-      + "one picture per queue."],
+    ["batch", "Batch folder", "Show the folder batch, one run per picture."],
     ...after,
   ]) {
     const b = document.createElement("button");

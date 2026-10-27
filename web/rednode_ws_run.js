@@ -2,8 +2,9 @@ import * as _appmod from "../../scripts/app.js";
 const { app } = _appmod;
 import { api } from "../../scripts/api.js";
 import { writeCfg, render, postFinishedPicture, setupProblems, packInstalled,
-         i2iBatchOpts } from "./rednode_workspace.js";
-import { batchState, runBatch, sourceView } from "./rednode_ws_batch.js";
+         i2iQueueSpec } from "./rednode_workspace.js";
+import { batchState, sourceView } from "./rednode_ws_batch.js";
+import { queueAdd } from "./rednode_ws_queue.js";
 import { EXTRA_PACKS, packLink, EDITOR_SUB_IDS } from "./rednode_ws_tables.js";
 import { panelHotkey } from "./rednode_keys.js";
 import { keepToggle } from "./rednode_review.js";
@@ -1168,17 +1169,14 @@ function runPage(node, body) {
   const i2iOn = !!cfg.tabs?.i2i?.on;
   const bst = batchState(node, "i2i");
   const batchGo = (i2iOn && sourceView(node, "i2i") === "batch" && bst.files.length)
-    ? el("button", "rn-run-go rn-run-go-batch",
-         bst.running ? "Running the batch…"
-                     : `Run All Batch (${bst.sel?.size || bst.files.length})`)
+    ? el("button", "rn-run-go rn-run-go-batch", `Add Batch To Queue (${bst.sel?.size || bst.files.length})`)
     : null;
   if (batchGo) {
-    batchGo.title = "Run the Img2Img folder, one picture per queue. Generate beside "
-                  + "it renders once, from the gallery.";
-    batchGo.disabled = bst.running;
-    batchGo.onclick = () => runBatch(node, "i2i", i2iBatchOpts(node),
-                                     bst.sel?.size ? [...bst.sel].sort((a, b) => a - b)
-                                                   : undefined);
+    batchGo.title = "Add the Img2Img folder to its Queue, one run per picture, with the settings as they are now. "
+                  + "Generate beside it renders once, from the gallery.";
+    batchGo.onclick = () => queueAdd(node, "i2i", i2iQueueSpec,
+                                     bst.sel?.size ? [...bst.sel].sort((a, b) => a - b) : bst.files.map((_, i) => i))
+      .catch((e) => alert(`Add To Queue failed: ${e.message}`));
   }
   const mode = el("div", "rn-ws-seg rn-ws-switch rn-run-mode");
   mode.dataset.choice = "draft";

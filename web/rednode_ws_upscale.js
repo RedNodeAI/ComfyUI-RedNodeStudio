@@ -5,8 +5,9 @@ import { writeCfg, render, adoptPaintSource, adoptResult, paintDropZone,
          pruneToNode, advanceSeeds, lastResultNow, promptKeyFor,
          runPaintFinal, copyResultToInput, resultUrl, openResultMenu,
          openPaintViewer, registerUpscaleRun, openStagePage } from "./rednode_workspace.js";
-import { batchStrip, batchState, afterRow,
+import { batchState, afterRow,
          sourceSwitch } from "./rednode_ws_batch.js";
+import { queueBatchBox, queuePage, queueView, queueCopyConfig } from "./rednode_ws_queue.js";
 import { runStageRows } from "./rednode_ws_run.js";
 
 // The Upscale tab: one upscale pass on one picture, nothing else.
@@ -147,6 +148,58 @@ async function upscaleGenerate(node, statusEl, from = "") {
  *  the same way the Paint tab's built-in pass does. An ordinary Queue carries no
  *  token, so it can never upscale or chain by accident.
  */
+// the Upscale token and the chosen After a Run steps, stamped on a queued copy's config
+function upscaleStamp(c, over) {
+  c.upscale = { ...(c.upscale || {}), ...over };
+  c.upscale.run_token = `upscale-${Date.now()}`;
+  // THE CHOSEN STEPS RIDE THIS QUEUE. After a run is the builtin chain, and the
+  // chain is part of the same render, so Detailer, Post and Save are stamped
+  // here rather than queued again afterwards. Manual stamps nothing.
+  const A = c.upscale.after || {};
+  if (!over?.run_mode && !A.manual && (A.detailer || A.post || A.save)) {
+    c.detailer_on = !!A.detailer;
+    c.post_on = !!A.post;
+    c.save_on = !!A.save;
+  }
+}
+// claim the run, or the finished picture updates lastResult and never reaches
+// this tab: only the tab that asked for a result is allowed to show it
+function upscaleClaim(node, pid, srcName) {
+  registerUpscaleRun(pid, node);
+  // the Run tab's plan follows this while the run is in flight
+  node._rnRunKind = "upscale";
+  // what went in and when, so the result can say what it cost
+  node._rnUpStat = { t0: Date.now(), from: null, ms: 0, src: srcName };
+  imgDims(viewInput(srcName))
+    .then((d2) => { if (node._rnUpStat) node._rnUpStat.from = d2; });
+}
+
+// the folder batch feeds the Queue (rednode_ws_queue.js): one upscale per picture, each with the After a Run steps
+// as they were when it was added. No repeats: an upscale of the same picture comes out the same.
+const upscaleQueueSpec = {
+  choice: "upscale",
+  // checked ONCE, before anything is added: a switched-off tab fails every
+  // picture in the folder, and two hundred ticks of nothing is not an answer
+  precheck: (node) => (node._rnCfg?.upscale?.on
+    ? "" : "The Upscale page is switched off, so nothing would be upscaled. "
+         + "Switch it on with the switch at the top of this tab, then add the "
+         + "batch again."),
+  // MANUAL AND A FOLDER DO NOT MIX. Every picture would be made and left, but
+  // only the last stays on the card and the history keeps five, so a run of
+  // twenty on Manual quietly throws fifteen away. One picture is a fair reason
+  // to do it anyway, so this asks rather than refuses.
+  confirm: (node, n) => (n > 1 && node._rnCfg?.upscale?.after?.manual
+    ? `After a run is set to Manual, so these ${n} pictures will be made and `
+      + "left for you one at a time. Only the last stays on the result card and "
+      + "the history keeps five, so most of this run would be lost.\n\n"
+      + "Switch Save on, or one of the other steps, to keep them all.\n\n"
+      + "Add all " + n + " anyway?"
+    : ""),
+  loadImages: (node) => !!node._rnCfg?.upscale?.on,
+  copy: (node, base, file) => queueCopyConfig(base, (c) => { upscaleStamp(c, { source: file }); return { seed: "" }; }),
+  onSubmit: (node, pid, item) => upscaleClaim(node, pid, item.file),
+};
+
 async function queueUpscale(node, say, over, quiet, top) {
   const { output } = await app.graphToPrompt();
   const wsKey = promptKeyFor(output, node);
@@ -154,17 +207,7 @@ async function queueUpscale(node, say, over, quiet, top) {
   const pruned = pruneToNode(output, wsKey);
   try {
     const c = JSON.parse(pruned[wsKey].inputs.config || "{}");
-    c.upscale = { ...(c.upscale || {}), ...over };
-    c.upscale.run_token = `upscale-${Date.now()}`;
-    // THE CHOSEN STEPS RIDE THIS QUEUE. After a run is the builtin chain, and the
-    // chain is part of the same render, so Detailer, Post and Save are stamped
-    // here rather than queued again afterwards. Manual stamps nothing.
-    const A = c.upscale.after || {};
-    if (!over?.run_mode && !A.manual && (A.detailer || A.post || A.save)) {
-      c.detailer_on = !!A.detailer;
-      c.post_on = !!A.post;
-      c.save_on = !!A.save;
-    }
+    upscaleStamp(c, over);
     if (top) Object.assign(c, top);
     pruned[wsKey].inputs.config = JSON.stringify(c);
   } catch (e) {
@@ -183,16 +226,7 @@ async function queueUpscale(node, say, over, quiet, top) {
     if (!res.ok || d.error) {
       throw new Error(d.error?.message || d.error || `queue refused it (${res.status})`);
     }
-    // claim the run, or the finished picture updates lastResult and never reaches
-    // this tab: only the tab that asked for a result is allowed to show it
-    registerUpscaleRun(String(d.prompt_id || ""), node);
-    // the Run tab's plan follows this while the run is in flight
-    node._rnRunKind = "upscale";
-    // what went in and when, so the result can say what it cost
-    const srcName = over?.source || node._rnCfg?.upscale?.source || "";
-    node._rnUpStat = { t0: Date.now(), from: null, ms: 0, src: srcName };
-    imgDims(viewInput(srcName))
-      .then((d2) => { if (node._rnUpStat) node._rnUpStat.from = d2; });
+    upscaleClaim(node, String(d.prompt_id || ""), over?.source || node._rnCfg?.upscale?.source || "");
     return String(d.prompt_id || "");
   } catch (err) {
     console.error("[RedNode Workspace] upscale queue failed:", err);
@@ -347,32 +381,11 @@ export function upscaleBody(node, body) {
   row.style.cssText += ";padding-bottom:8px;border-bottom:1px solid #2a2e35";
   body.appendChild(row);
 
-  // named, because the button beside the picture and the batch card's own
-  // button have to start exactly the same run
+  // the After a Run row's switches; the folder's queued copies stamp the same steps (upscaleStamp)
   const batchOpts = {
-    runLabel: "Run All Batch",
-    loadImages: !!node._rnCfg?.upscale?.on,
-    // checked ONCE, before the first picture: a switched-off tab fails every
-    // picture in the folder, and two hundred ticks of nothing is not an answer
-    precheck: () => (node._rnCfg?.upscale?.on
-      ? "" : "The Upscale page is switched off, so nothing would be upscaled. "
-           + "Switch it on with the switch at the top of this tab, then run the "
-           + "batch again."),
-    onRun: async (file) => queueUpscale(node, () => {}, { source: file }, true),
     flags: () => node._rnCfg.upscale.after,
     saveKey: "save",
     manualKey: "manual",
-    // MANUAL AND A FOLDER DO NOT MIX. Every picture would be made and left, but
-    // only the last stays on the card and the history keeps five, so a run of
-    // twenty on Manual quietly throws fifteen away. One picture is a fair reason
-    // to do it anyway, so this asks rather than refuses.
-    confirmRun: (n) => (n > 1 && node._rnCfg?.upscale?.after?.manual
-      ? `After a run is set to Manual, so these ${n} pictures will be made and `
-        + "left for you one at a time. Only the last stays on the result card and "
-        + "the history keeps five, so most of this run would be lost.\n\n"
-        + "Switch Save on, or one of the other steps, to keep them all.\n\n"
-        + "Run all " + n + " anyway?"
-      : ""),
     after: [
       ["manual", "Manual",
        "Nothing runs by itself. Each picture is made and left for you, and the "
@@ -394,7 +407,9 @@ export function upscaleBody(node, body) {
   // what a run uses: each box still runs from its own buttons.
   const view = sourceSwitch(node, body, "upscale", "Single image", null, [
     ["editor", "Editor source", "Upscale the picture picked on the Editor's Source page."],
-  ]);
+  ], [queueView(node, "upscale")]);
+  // the Queue is the runs alone: each one carries the settings it was added with
+  if (view === "queue") { queuePage(node, "upscale", body, upscaleQueueSpec); return; }
 
   // THE EDITOR'S PICK: the picture chosen in the Editor's Source gallery, run as it
   // is. Picking another there changes what this runs; nothing is copied here.
@@ -586,7 +601,7 @@ export function upscaleBody(node, body) {
   // THE BATCH, under the one picture: the same tab, a folder instead of a file.
   // Each picture runs on its own queue with the settings below, so the whole tab
   // means the same thing whether it is doing one or two hundred.
-  if (view === "batch") batchStrip(node, "upscale", body, batchOpts);
+  if (view === "batch") queueBatchBox(node, "upscale", body, upscaleQueueSpec);
 
   // THE METHOD
   const { line: mLine } = card(body, "METHOD");
