@@ -932,6 +932,8 @@ css.textContent = `
   border:2px solid #2a2e35;cursor:pointer;flex:none;background:#111316}
 .rn-ws-cell img{width:100%;height:100%;object-fit:cover;display:block}
 .rn-ws-cell.sel{border-color:#b8283c;box-shadow:0 0 8px #b8283c66}
+.rn-ws-cell.sel.lead{border-color:#d4a72c;box-shadow:0 0 10px #d4a72c99}
+.rn-ws-cell.sel.lead .rn-ws-n{background:#d4a72c;color:#1a1408}
 /* PEOPLE: each person wears a colour of their own, on the border and the badge, so the
    main one and the second read at a glance (they were a 9px tag in one green) */
 .rn-ws-cell.p1{border-color:#e0a84a;box-shadow:0 0 10px #e0a84a88}
@@ -1810,6 +1812,8 @@ export function readCfg(node) {
       if (!Number.isFinite(+t.content_strength)) t.content_strength = 1;
       if (!Number.isFinite(+t.hold_until)) t.hold_until = 1;
       if (typeof t.match_ratio !== "boolean") t.match_ratio = false;
+      if (typeof t.i2i_on !== "boolean") t.i2i_on = false;
+      if (!Number.isFinite(+t.i2i_denoise)) t.i2i_denoise = 0.8;
       if (!t.styles || typeof t.styles !== "object") t.styles = {};
       for (const k of Object.keys(MOSS_STYLES)) {
         const d = mossStyleDefault(k);
@@ -3688,10 +3692,13 @@ function galleryBody(node, body, tabName, meta, { multi = false, layout = "" } =
     img.title = entry;
     cell.appendChild(img);
     if (multi && selected) {
+      const lead = tabName === "moss_mood" && t.sel.indexOf(i) === 0;
       const n = document.createElement("span");
       n.className = "rn-ws-n";
       n.textContent = `#${t.sel.indexOf(i) + 1}`;
-      n.title = "Position in the moodboard batch.";
+      n.title = lead ? "Picture 1 leads: Match Picture Ratio and Image To Image take it."
+                     : "Position in the moodboard batch.";
+      if (lead) cell.classList.add("lead");
       cell.appendChild(n);
     }
     if (peopleMode && selected && !t.random) {
@@ -18868,6 +18875,7 @@ function mossMoodTabs(node, body) {
     `Content: ${t.content_on ? `On at ${Number(t.content_strength).toFixed(2)}` : "Off"}`,
     `Style: ${MOSS_STYLES[mossStyleKey(t)]?.label || "None"}`,
     ...(t.match_ratio ? ["Ratio: From Picture"] : []),
+    ...(t.i2i_on ? [`I2I: ${Number(t.i2i_denoise).toFixed(2)}`] : []),
   ]) {
     const c = document.createElement("span");
     c.className = "rn-ws-chip";
@@ -18986,7 +18994,15 @@ function mossMoodTabs(node, body) {
   const ms = document.createElement("span");
   ms.className = "rn-ws-note";
   ms.dataset.choice = "moss_mood_match_size";
-  mr.append(mb, ms);
+  const ib = document.createElement("button");
+  ib.className = "rn-ws-btn" + (t.i2i_on ? " on" : "");
+  ib.style.cssText = "width:auto;padding:4px 12px";
+  ib.textContent = "Image To Image";
+  ib.dataset.choice = "moss_mood_i2i";
+  ib.title = "Picture 1 is also the starting canvas, sampled at the Denoise below: the result copies it more "
+           + "closely. 0.8 is a good start.";
+  ib.onclick = () => { t.i2i_on = !t.i2i_on; writeCfg(node); render(node); };
+  mr.append(mb, ib, ms);
   card.appendChild(mr);
   const firstPic = t.images[t.sel[0]];
   if (t.match_ratio && firstPic) {
@@ -19043,6 +19059,9 @@ function mossMoodTabs(node, body) {
   dial("Hold Until", "hold_until", 0.05, 1, 0.05,
        "When the pictures stop steering, as a share of the steps. 1.0 is all the way; lower lets your prompt "
        + "finish the picture freely.", "moss_mood_hold");
+  dial("Denoise", "i2i_denoise", 0.05, 1, 0.05,
+       "Image To Image: how much of picture 1 is redrawn. Lower keeps more of it; 0.8 is a good start.",
+       "moss_mood_i2i_denoise", !t.i2i_on);
 
   // your own words, after the prompt
   const il = document.createElement("div");

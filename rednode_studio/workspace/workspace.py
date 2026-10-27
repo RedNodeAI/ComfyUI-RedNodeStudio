@@ -1266,6 +1266,9 @@ def parse_config(config_json):
             tabs[name]["hold_until"] = _f("hold_until", 0.05, 1.0, 1.0)
             # Match Ratio: the canvas takes the first moodboard picture's shape, the Latent tab keeps its size
             tabs[name]["match_ratio"] = bool(t.get("match_ratio", False))
+            # Image To Image: the first picture is the canvas too, sampled at this denoise
+            tabs[name]["i2i_on"] = bool(t.get("i2i_on", False))
+            tabs[name]["i2i_denoise"] = _f("i2i_denoise", 0.05, 1.0, 0.8)
             # the style toggles, each with its LoRA, strength and words; the first one on is the one used
             _sty = t.get("styles") if isinstance(t.get("styles"), dict) else {}
             tabs[name]["styles"] = {}
@@ -4334,6 +4337,34 @@ class RedNodeStudioWorkspace:
                 print(f"[RedNode Workspace] rolled latent size: {lw} x {lh}", flush=True)
             latent = {"samples": torch.zeros((lc["batch"], 4, lh // 8, lw // 8)),
                       "downscale_ratio_spacial": 8}
+
+        # THE MOSS MOODBOARD'S Image To Image: the first picture encoded as the canvas and sampled at the card's
+        # denoise, on a MOSS-Image rig. The canvas keeps the Latent tab's size and batch (with Match Ratio, the
+        # picture's shape); with the Latent tab off it is the picture's own size. The Img2Img tab's own pass wins.
+        _irigs = cfg["models"]["rigs"]
+        if (moss_refs and _mm.get("i2i_on") and _irigs
+                and _irigs[cfg["models"]["active"]].get("clip_type") == "moss_image"
+                and not (it["on"] and not it["prompt_only"] and i2i_img is not None)):
+            _iv = vae if vae is not None else rig_vae
+            if _iv is None:
+                print("[RedNode Workspace] MOSS Moodboard Image To Image: no VAE on the rig or wired, so the "
+                      "canvas stays empty", flush=True)
+            else:
+                import comfy.utils
+                _src = moss_refs[0][:, :, :, :3]
+                if latent is not None and latent.get("samples") is not None:
+                    _ism = latent["samples"]
+                    _ih, _iw, _ib = int(_ism.shape[2]) * 8, int(_ism.shape[3]) * 8, int(_ism.shape[0])
+                else:
+                    _ih, _iw, _ib = int(_src.shape[1]) // 16 * 16, int(_src.shape[2]) // 16 * 16, 1
+                _ipx = comfy.utils.common_upscale(_src.movedim(-1, 1), _iw, _ih, "lanczos", "center").movedim(1, -1)
+                _ienc = _iv.encode(_ipx)
+                if _ib > 1:
+                    _ienc = _ienc.repeat(_ib, 1, 1, 1)
+                latent = {"samples": _ienc}
+                denoise_out = float(_mm["i2i_denoise"])
+                print("[RedNode Workspace] MOSS Moodboard Image To Image: picture 1 is the canvas, %d x %d, "
+                      "denoise %.2f" % (_iw, _ih, denoise_out), flush=True)
 
         # output_latent must never leave here as None. It used to be allowed to, and a
         # None travelling down a LATENT wire does not fail here where the cause is: it
