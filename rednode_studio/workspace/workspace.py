@@ -503,7 +503,7 @@ MOSS_CONTENT_LORA = "moss_content_v1_4200.safetensors"
 # as the loader list shows it (folder and extension may be left off)
 MOSS_STYLES = {
     "realism": ("HHH-3 RealsimSlider -V1", 1.5, "A very high resolution colour photograph. Every surface holds fine micro-detail, the tonal range runs from open shadow to held highlight without clipping, geometry is perfectly undistorted, colour is natural and neutral."),
-    "anime": ("", 1.0, "anime style, clean lines, flat colors, sharp details, cel shaded,"),
+    "anime": ("Flat_Anime_Moss", 1.0, "anime style, clean lines, flat colors, sharp details, cel shaded,"),
 }
 MOSS_MOOD_STRENGTH = 0.4                          # the field-tested default: the picture remade, not traced
 MOSS_MOOD_LEAD = "In the look of {images}: "       # the role line it was trained with

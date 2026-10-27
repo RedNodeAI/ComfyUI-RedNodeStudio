@@ -1630,7 +1630,7 @@ const MOSS_MOOD_STRENGTH = 0.4;
 const MOSS_STYLES = {
   realism: { label: "Realism", lora: "HHH-3 RealsimSlider -V1", strength: 1.5,
              words: "A very high resolution colour photograph. Every surface holds fine micro-detail, the tonal range runs from open shadow to held highlight without clipping, geometry is perfectly undistorted, colour is natural and neutral." },
-  anime: { label: "Anime", lora: "", strength: 1, words: "anime style, clean lines, flat colors, sharp details, cel shaded," },
+  anime: { label: "Anime", lora: "Flat_Anime_Moss", strength: 1, words: "anime style, clean lines, flat colors, sharp details, cel shaded," },
 };
 // the quick settings: Look Strength and Hold Until pairs from the field tests
 const MOSS_MOOD_QUICK = [
