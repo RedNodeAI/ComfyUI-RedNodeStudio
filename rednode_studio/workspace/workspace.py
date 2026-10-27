@@ -499,6 +499,7 @@ MOSS_MOOD_LORA = "moss_mood_v1_5000.safetensors"   # our look LoRA (hub projects
 # our content LoRA: named here, it turns the subject role on (the Subject tab's picture becomes Picture 1);
 # empty, the tab carries the look only. The tab starts empty: the name is the switch.
 MOSS_CONTENT_LORA = "moss_content_v1_4200.safetensors"
+MOSS_CONTENT_ON = False   # the subject role (Content LoRA) is parked until it works in real use; its settings stay
 # the style toggles: a LoRA, its header fingerprint, its strength and the words put before the prompt; one at a
 # time. The LoRA is found by name (folder and extension may be left off), else by the fingerprint, so a renamed
 # or moved file is still picked up (moss_moodboard_node.find_lora)
@@ -3871,7 +3872,8 @@ class RedNodeStudioWorkspace:
             moss_refs = []
         # the subject role: with Content on, the Subject tab's picture is Picture 1
         moss_subject = []
-        if MOSS_MOOD_ON and _mm["on"] and _mm.get("content_on") and _mm.get("content_lora") and subject is not None:
+        if (MOSS_MOOD_ON and MOSS_CONTENT_ON and _mm["on"] and _mm.get("content_on") and _mm.get("content_lora")
+                and subject is not None):
             moss_subject = [subject]
             print("[RedNode Workspace] MOSS Moodboard: the Subject picture is Picture 1 (%s)" % _mm["content_lora"],
                   flush=True)

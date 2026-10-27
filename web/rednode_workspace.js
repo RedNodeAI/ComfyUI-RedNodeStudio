@@ -1626,6 +1626,7 @@ const MULTI_TAB_IDS = ["moodboard", "moss_mood", ...TEXT_TAB_IDS];
 // the MOSS Moodboard's own settings, workspace.py's defaults
 const MOSS_MOOD_LORA = "moss_mood_v1_5000.safetensors";
 const MOSS_CONTENT_LORA = "moss_content_v1_4200.safetensors";
+const MOSS_CONTENT_UI = false;   // the subject role is parked (workspace.MOSS_CONTENT_ON); its settings are kept
 const MOSS_MOOD_LEAD = "In the look of {images}: ";
 const MOSS_MOOD_STRENGTH = 0.4;
 // the style toggles (workspace.py MOSS_STYLES): a LoRA, its strength and the words put before the prompt
@@ -18897,7 +18898,7 @@ function mossMoodTabs(node, body) {
   for (const text of [
     `Batch: ${!t.on ? "Off" : t.random ? "Random" : `${n} of ${t.images.length} Image${t.images.length === 1 ? "" : "s"}`}`,
     `Look: ${t.look_on ? `On at ${Number(t.lora_strength).toFixed(2)}` : "Off"}`,
-    `Content: ${t.content_on ? `On at ${Number(t.content_strength).toFixed(2)}` : "Off"}`,
+    ...(MOSS_CONTENT_UI ? [`Content: ${t.content_on ? `On at ${Number(t.content_strength).toFixed(2)}` : "Off"}`] : []),
     `Style: ${MOSS_STYLES[mossStyleKey(t)]?.label || "None"}`,
     ...(t.match_ratio ? ["Ratio: From Picture"] : []),
     ...(t.i2i_on ? [`I2I: ${Number(t.i2i_denoise).toFixed(2)}`] : []),
@@ -18938,12 +18939,15 @@ function mossMoodTabs(node, body) {
   card.className = "rn-ws-card";
   const ch = document.createElement("div");
   ch.className = "ch";
-  ch.textContent = "LOOK AND CONTENT";
+  ch.textContent = MOSS_CONTENT_UI ? "LOOK AND CONTENT" : "LOOK";
   card.appendChild(ch);
   const note = document.createElement("div");
   note.className = "rn-ws-note";
-  note.textContent = "Look carries the style of the pictures above onto your prompt. Content carries the "
-                   + "Subject tab's picture into the scene. Turn on one or both.";
+  note.textContent = MOSS_CONTENT_UI
+    ? "Look carries the style of the pictures above onto your prompt. Content carries the Subject tab's picture "
+      + "into the scene. Turn on one or both."
+    : "Look carries the pictures above, their look, pose and scene, into a new picture. Leave the prompt empty "
+      + "and the pictures lead.";
   card.appendChild(note);
 
   // the two role toggles
@@ -18959,9 +18963,11 @@ function mossMoodTabs(node, body) {
     b.onclick = () => { t[key] = !t[key]; writeCfg(node); render(node); };
     return b;
   };
-  roles.append(
-    roleBtn("Look", "look_on", "moss_mood_role_look", "Carry the look of the pictures above."),
-    roleBtn("Content", "content_on", "moss_mood_role_content", "Carry the Subject tab's picture into the scene."));
+  roles.append(roleBtn("Look", "look_on", "moss_mood_role_look", "Carry the look of the pictures above."));
+  if (MOSS_CONTENT_UI) {
+    roles.append(roleBtn("Content", "content_on", "moss_mood_role_content",
+                         "Carry the Subject tab's picture into the scene."));
+  }
   // the style toggles, one at a time: a LoRA and words before the prompt (set in the fold below)
   for (const [k, d] of Object.entries(MOSS_STYLES)) {
     const s = t.styles[k];
@@ -19084,9 +19090,11 @@ function mossMoodTabs(node, body) {
        + "its own way, 0.65 and up lets your prompt lead more, 1.00 lets a written place replace the background.",
        "moss_mood_look_strength",
        !t.look_on);
-  dial("Content Strength", "content_strength", 0, 2, 0.05,
-       "How strongly the subject is carried. 1.0 is what the Content LoRA was trained at.",
-       "moss_mood_content_strength", !t.content_on);
+  if (MOSS_CONTENT_UI) {
+    dial("Content Strength", "content_strength", 0, 2, 0.05,
+         "How strongly the subject is carried. 1.0 is what the Content LoRA was trained at.",
+         "moss_mood_content_strength", !t.content_on);
+  }
   dial("Hold Until", "hold_until", 0.05, 1, 0.05,
        "When the pictures stop steering, as a share of the steps. 1.0 is all the way; lower lets your prompt "
        + "finish the picture freely.", "moss_mood_hold");
@@ -19110,7 +19118,8 @@ function mossMoodTabs(node, body) {
 
   // what is sent, read only: the role line for the roles that are on, the prompt, the instructions
   const sub = cfg.tabs.subject;
-  const hasSubj = !!(t.content_on && t.content_lora && sub && sub.on !== false && (sub.images || []).length);
+  const hasSubj = !!(MOSS_CONTENT_UI && t.content_on && t.content_lora && sub && sub.on !== false
+                     && (sub.images || []).length);
   const nLook = t.look_on ? Math.min(t.sel.length, MOSS_MOOD_REFS - (hasSubj ? 1 : 0)) : 0;
   const prow = (cfg.prompts?.rows || [])[cfg.prompts?.active] || (cfg.prompts?.rows || [])[0];
   const names = nLook ? mossNames(hasSubj ? 2 : 1, nLook) : hasSubj ? "Picture 1" : "the pictures";
@@ -19171,8 +19180,10 @@ function mossMoodTabs(node, body) {
       card.appendChild(r);
     };
     fileRow("Look LoRA", "lora", "moss_mood_look", "The LoRA that carries the look. None sends the pictures alone.");
-    fileRow("Content LoRA", "content_lora", "moss_mood_content",
-            "The LoRA that carries the Subject tab's picture into the scene.");
+    if (MOSS_CONTENT_UI) {
+      fileRow("Content LoRA", "content_lora", "moss_mood_content",
+              "The LoRA that carries the Subject tab's picture into the scene.");
+    }
     // each style: its LoRA, strength and words
     for (const [k, d] of Object.entries(MOSS_STYLES)) {
       const s = t.styles[k];

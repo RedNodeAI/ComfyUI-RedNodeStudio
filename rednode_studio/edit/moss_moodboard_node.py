@@ -1,11 +1,11 @@
-"""RedNode MOSS Moodboard: a subject and a moodboard into MOSS-Image, each with its own LoRA and dial.
+"""RedNode MOSS Moodboard: a moodboard into MOSS-Image through the Look LoRA, picture in, picture out.
 
-MOSS-Image has no reference path of its own; the references ride core's edit encoder and an edit LoRA
-teaches the model what to take from them. The pack's two LoRAs split the job: the Look LoRA carries the
-style of the moodboard (palette, light, grain, medium) and leaves its content, the Content LoRA carries the
-subject (who or what) into a new scene. The subject is Picture 1, the moodboard pictures follow, and the lead
-names their roles the way both LoRAs were trained.
+MOSS-Image has no reference path of its own; the pictures ride core's edit encoder and the Look LoRA decides what
+is taken from them. In use its strength is a copy-to-new dial: about 0.3 copies the pose and scene closely, 0.4
+remakes them in its own way, 1.0 lets a written place replace the background. The node also hands out the canvas
+(shaped like picture 1, or picture 1 itself for image to image) and the denoise to sample it at.
 
+The subject role (the Content LoRA) stays in moss_build for the Workspace's later use; the node does not offer it.
 Registered from local/ while the MOSS moodboard is pinned (see workspace.MOSS_MOOD_ON).
 """
 import torch
@@ -13,9 +13,13 @@ import torch
 MAX_REFS = 4          # the edit encoder reads four pictures at most
 REF_PX = 1024         # the long side a reference is sent at (the LoRAs trained at 1 MP)
 LOOK_DEFAULT = "moss_mood_v1_5000.safetensors"
-CONTENT_DEFAULT = "moss_content_v1_4200.safetensors"
+CONTENT_DEFAULT = "moss_content_v1_4200.safetensors"   # the Workspace's dormant subject role
 NONE = "None"
 LOOK_STRENGTH = 0.4   # the field-tested default: 0.3 close copy, 0.4 remake, 0.65 the prompt leads more
+# the quick settings, Look Strength and Hold Until, from the field tests (the Workspace card's MOSS_MOOD_QUICK)
+QUICK = {"Close Copy": (0.3, 1.0), "Remake": (0.4, 1.0), "Prompt Leads": (0.4, 0.15),
+         "Prompt Pose": (0.65, 0.15), "New Location": (1.0, 1.0)}
+STYLES = ("None", "Realism", "Anime")
 
 
 def _names(first, n):
@@ -184,8 +188,17 @@ def _ranged(cond, start, end):
     return node_helpers.conditioning_set_values(cond, {"start_percent": float(start), "end_percent": float(end)})
 
 
+def canvas_for(first, megapixels):
+    """The canvas size: picture 1's shape (a square without one) at about this many megapixels, in steps of 16."""
+    area = max(0.0625, float(megapixels)) * 1024 * 1024
+    ar = (float(first.shape[2]) / float(first.shape[1])) if first is not None else 1.0
+    w = max(256, min(4096, int(round((area * ar) ** 0.5 / 16.0)) * 16))
+    h = max(256, min(4096, int(round((area / ar) ** 0.5 / 16.0)) * 16))
+    return w, h
+
+
 class RedNodeMossMoodboard:
-    """Subject and moodboard pictures in, MOSS-Image model and conditioning out, with a dial per role."""
+    """Moodboard pictures in; MOSS-Image model, conditioning, canvas and denoise out."""
 
     @classmethod
     def INPUT_TYPES(cls):
@@ -193,75 +206,91 @@ class RedNodeMossMoodboard:
         from ..workspace.workspace import MOSS_MOOD_LAYOUTS
         loras = [NONE] + list(folder_paths.get_filename_list("loras"))
         look_def = LOOK_DEFAULT if LOOK_DEFAULT in loras else NONE
-        content_def = CONTENT_DEFAULT if CONTENT_DEFAULT in loras else NONE
         return {
             "required": {
                 "model": ("MODEL",),
                 "clip": ("CLIP",),
                 "vae": ("VAE",),
+                "moodboard": ("IMAGE", {"tooltip": "One picture or a batch, four at most. The first is picture 1: "
+                                                   "the canvas takes its shape and image to image starts from it."}),
                 "prompt": ("STRING", {"multiline": True, "dynamicPrompts": True, "default": "",
-                                      "tooltip": "What to make; may be left empty, the pictures lead. The role line "
-                                                 "naming the pictures is put in front of it for you, unless "
-                                                 "Lead is written. {images} names the moodboard pictures."}),
-                "look_lora": (loras, {"default": look_def,
-                                      "tooltip": "The LoRA that carries the moodboard's look. Used only when "
-                                                 "moodboard pictures are connected."}),
+                                      "tooltip": "May be left empty: the pictures lead. The more you write, the more "
+                                                 "the prompt wins over the pictures. {images} names them."}),
+                "quick": (["Custom"] + list(QUICK), {"default": "Custom",
+                          "tooltip": "Custom uses Look Strength and Hold Until below. Close Copy 0.30, Remake 0.40, "
+                                     "Prompt Leads 0.40 with Hold 0.15, Prompt Pose 0.65 with Hold 0.15, New "
+                                     "Location 1.00 (a written place replaces the background)."}),
+                "look_lora": (loras, {"default": look_def, "tooltip": "The MOSS Moodboard Look LoRA."}),
                 "look_strength": ("FLOAT", {"default": LOOK_STRENGTH, "min": 0.0, "max": 2.0, "step": 0.05,
-                                            "tooltip": "How far from the pictures. 0.25 to 0.3 copies the pose "
-                                                       "and scene closely, 0.35 to 0.45 remakes them in its own "
-                                                       "way, 0.65 and up lets the prompt lead more."}),
-                "content_lora": (loras, {"default": content_def,
-                                         "tooltip": "The LoRA that carries the subject into a new scene. Used only "
-                                                    "when a subject picture is connected."}),
-                "content_strength": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 2.0, "step": 0.05,
-                                               "tooltip": "How strongly the subject is carried. 1.0 is what it was trained at."}),
+                                            "tooltip": "How far from the pictures. 0.25 to 0.3 copies the pose and "
+                                                       "scene closely, 0.35 to 0.45 remakes them in its own way, "
+                                                       "1.0 lets a written place replace the background."}),
                 "hold_until": ("FLOAT", {"default": 1.0, "min": 0.05, "max": 1.0, "step": 0.05,
-                                         "tooltip": "When the pictures stop steering, as a share of the steps. 1.0 is "
-                                                    "all the way; lower lets the prompt finish the picture freely."}),
+                                         "tooltip": "When the pictures stop steering, as a share of the steps. "
+                                                    "Lower lets the prompt finish the picture."}),
+                "style": (list(STYLES), {"default": "None",
+                          "tooltip": "Style words put before the prompt: Realism (a photograph) or Anime (clean "
+                                     "lines, flat colours). Pair it with a style LoRA below if you have one."}),
+                "style_lora": (loras, {"default": NONE, "tooltip": "A MOSS style LoRA on top, optional."}),
+                "style_strength": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 5.0, "step": 0.05,
+                                             "tooltip": "The style LoRA's strength."}),
+                "megapixels": ("FLOAT", {"default": 1.0, "min": 0.25, "max": 4.0, "step": 0.05,
+                                         "tooltip": "The canvas size. Its shape is picture 1's."}),
+                "image_to_image": ("BOOLEAN", {"default": False, "label_on": "On", "label_off": "Off",
+                                               "tooltip": "The canvas is picture 1 itself, so the result copies it "
+                                                          "more closely. Wire the denoise output to the sampler."}),
+                "denoise": ("FLOAT", {"default": 0.8, "min": 0.05, "max": 1.0, "step": 0.05,
+                                      "tooltip": "Image to image: how much of picture 1 is redrawn. Without image "
+                                                 "to image the denoise output is 1.0."}),
                 "layout": (list(MOSS_MOOD_LAYOUTS), {"default": MOSS_MOOD_LAYOUTS[0],
-                                                     "tooltip": "The edit layout the LoRAs were trained with. Ours and "
+                                                     "tooltip": "The edit layout the LoRA was trained with. Ours and "
                                                                 "every ai-toolkit LoRA: ai-toolkit."}),
             },
             "optional": {
-                "subject": ("IMAGE", {"tooltip": "The subject to carry (one picture). It becomes Picture 1."}),
-                "moodboard": ("IMAGE", {"tooltip": "The look to carry: one picture or a batch. Pictures after the "
-                                                   "subject; four pictures in all at most."}),
-                "look": ("BOOLEAN", {"default": True, "label_on": "On", "label_off": "Off",
-                                     "tooltip": "Carry the moodboard's look. Off leaves the moodboard pictures out."}),
-                "content": ("BOOLEAN", {"default": True, "label_on": "On", "label_off": "Off",
-                                        "tooltip": "Carry the subject. Off leaves the subject picture out."}),
                 "instructions": ("STRING", {"multiline": True, "default": "",
-                                            "tooltip": "Words of your own, sent after the prompt: 'keep her red "
-                                                       "scarf', 'warmer light'."}),
-                "style_lora": (loras, {"default": NONE,
-                                       "tooltip": "A style LoRA on top, for example a realism or flat anime one."}),
-                "style_strength": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 5.0, "step": 0.05,
-                                             "tooltip": "The style LoRA's strength."}),
+                                            "tooltip": "Words of your own, sent after the prompt: 'warmer light'."}),
                 "style_words": ("STRING", {"multiline": True, "default": "",
-                                           "tooltip": "Style words put before the prompt, for example 'anime style, "
-                                                      "clean lines, flat colors, sharp details, cel shaded,'."}),
+                                           "tooltip": "Your own style words in place of the Style choice's."}),
                 "negative": ("STRING", {"multiline": True, "default": "",
                                         "tooltip": "Leave empty for the trained negative: an empty prompt with the "
                                                    "same pictures."}),
                 "lead": ("STRING", {"multiline": False, "default": "",
-                                    "tooltip": "Advanced: your own role line instead of the built one. Empty uses "
-                                               "the built one."}),
+                                    "tooltip": "Advanced: your own role line instead of the built one."}),
             },
         }
 
-    RETURN_TYPES = ("MODEL", "CONDITIONING", "CONDITIONING", "STRING")
-    RETURN_NAMES = ("model", "positive", "negative", "prompt")
+    RETURN_TYPES = ("MODEL", "CONDITIONING", "CONDITIONING", "LATENT", "FLOAT", "STRING")
+    RETURN_NAMES = ("model", "positive", "negative", "latent", "denoise", "prompt")
     FUNCTION = "build"
     CATEGORY = "RedNode/MOSS"
+    DESCRIPTION = ("Picture in, picture out on MOSS-Image: the moodboard's look, pose and scene carried by the Look "
+                   "LoRA, with a canvas shaped like picture 1 and an optional image to image start.")
 
-    def build(self, model, clip, vae, prompt, look_lora, look_strength, content_lora, content_strength,
-              hold_until, layout, subject=None, moodboard=None, look=True, content=True, instructions="",
-              negative="", lead="", style_lora=NONE, style_strength=1.0, style_words=""):
-        return moss_build(model, clip, vae, prompt, _split(subject), _split(moodboard), look_lora, look_strength,
-                          content_lora, content_strength, hold_until, layout, negative, lead,
-                          instructions=instructions, use_look=look, use_content=content,
-                          style_lora="" if style_lora == NONE else style_lora, style_strength=style_strength,
-                          style_words=style_words)
+    def build(self, model, clip, vae, moodboard, prompt, quick, look_lora, look_strength, hold_until, style,
+              style_lora, style_strength, megapixels, image_to_image, denoise, layout, instructions="",
+              style_words="", negative="", lead=""):
+        from ..workspace.workspace import MOSS_STYLES
+        if quick in QUICK:
+            look_strength, hold_until = QUICK[quick]
+        words = str(style_words or "").strip() or (MOSS_STYLES[style.lower()][3] if style in STYLES[1:] else "")
+        looks = _split(moodboard)
+        model, positive, negative_c, text = moss_build(
+            model, clip, vae, prompt, [], looks, look_lora, look_strength, NONE, 0.0, hold_until, layout, negative,
+            lead, instructions=instructions, use_content=False,
+            style_lora="" if style_lora == NONE else style_lora, style_strength=style_strength, style_words=words)
+        first = looks[0] if looks else None
+        w, h = canvas_for(first, megapixels)
+        if image_to_image and first is not None:
+            import comfy.utils
+            px = comfy.utils.common_upscale(first.movedim(-1, 1), w, h, "lanczos", "center").movedim(1, -1)
+            latent = {"samples": vae.encode(px[:, :, :, :3])}
+            dn = float(denoise)
+        else:
+            latent = {"samples": torch.zeros((1, 4, h // 8, w // 8)), "downscale_ratio_spacial": 8}
+            dn = 1.0
+        print("[RedNode MOSS Moodboard] canvas %d x %d%s" % (w, h, ", image to image at %.2f" % dn
+                                                             if dn < 1.0 else ""), flush=True)
+        return (model, positive, negative_c, latent, dn, text)
 
 
 NODE_CLASS_MAPPINGS = {"RedNodeMossMoodboard": RedNodeMossMoodboard}
