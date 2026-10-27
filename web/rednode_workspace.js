@@ -1638,7 +1638,8 @@ const MOSS_MOOD_QUICK = [
   ["Remake", 0.4, 1, "Look 0.40, Hold 1.00: the pose, scene and details remade in its own way. The best all-round."],
   ["Prompt Leads", 0.4, 0.15, "Look 0.40, Hold 0.15: the pose copied loosely, your prompt counts for more."],
   ["Prompt Pose", 0.65, 0.15, "Look 0.65, Hold 0.15: the pose from your prompt, its character and place stronger."],
-  ["New Location", 0.65, 1, "Look 0.65, Hold 1.00: your prompt's location replaces the background, the people stay."],
+  ["New Location", 1, 1, "Look 1.00, Hold 1.00: the place you write replaces the picture's background and objects, "
+    + "the people stay. Below 1.00 things from the picture's background still carry over."],
 ];
 const MOSS_MOOD_LAYOUTS = ["ai-toolkit", "ai-toolkit (kv_cache off)", "Moss-Image-Edit"];
 const MOSS_MOOD_REFS = 4;
@@ -18952,7 +18953,8 @@ function mossMoodTabs(node, body) {
   // the quick settings: one click sets Look Strength and Hold Until; lit when both match
   const qn = document.createElement("div");
   qn.className = "rn-ws-note";
-  qn.textContent = "Quick Settings: Look Strength and Hold Until in one click.";
+  qn.textContent = "Quick Settings: Look Strength and Hold Until in one click. The more you write, the more your "
+                 + "prompt wins over the picture; keep the prompt short to keep more of the picture.";
   card.appendChild(qn);
   const quick = document.createElement("div");
   quick.className = "rn-ws-row";
@@ -19032,7 +19034,8 @@ function mossMoodTabs(node, body) {
   };
   dial("Look Strength", "lora_strength", 0, 2, 0.05,
        "How far from the pictures. 0.25 to 0.3 copies the pose and scene closely, 0.35 to 0.45 remakes them in "
-       + "its own way, 0.65 and up lets your prompt lead more.", "moss_mood_look_strength",
+       + "its own way, 0.65 and up lets your prompt lead more, 1.00 lets a written place replace the background.",
+       "moss_mood_look_strength",
        !t.look_on);
   dial("Content Strength", "content_strength", 0, 2, 0.05,
        "How strongly the subject is carried. 1.0 is what the Content LoRA was trained at.",
