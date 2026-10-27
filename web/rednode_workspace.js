@@ -1631,6 +1631,7 @@ const MOSS_CONTENT_LORA = "moss_content_v1_4200.safetensors";
 const MOSS_CONTENT_UI = false;   // the subject role is parked (workspace.MOSS_CONTENT_ON); its settings are kept
 const MOSS_MOOD_LEAD = "In the look of {images}: ";
 const MOSS_MOOD_STRENGTH = 0.4;
+const MOSS_MOOD_INSTRUCTIONS = "copy the content and subjects in {images}";   // workspace.py MOSS_MOOD_INSTRUCTIONS
 // the style toggles (workspace.py MOSS_STYLES): a LoRA, its strength and the words put before the prompt
 const MOSS_STYLES = {
   realism: { label: "Realism", lora: "", hash: "", strength: 1,
@@ -1811,7 +1812,7 @@ export function readCfg(node) {
       if (typeof t.look_on !== "boolean") t.look_on = true;
       if (typeof t.content_on !== "boolean") t.content_on = !!t.content_lora;
       if (typeof t.content_lora !== "string" || !t.content_lora) t.content_lora = MOSS_CONTENT_LORA;
-      if (typeof t.instructions !== "string") t.instructions = "";
+      if (typeof t.instructions !== "string") t.instructions = MOSS_MOOD_INSTRUCTIONS;
       if (!Number.isFinite(+t.content_strength)) t.content_strength = 1;
       if (!Number.isFinite(+t.hold_until)) t.hold_until = 1;
       if (typeof t.match_ratio !== "boolean") t.match_ratio = false;

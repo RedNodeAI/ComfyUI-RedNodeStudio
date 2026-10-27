@@ -516,6 +516,7 @@ def ratio_canvas(w, h, pw, ph):
     return nw, nh
 
 
+MOSS_MOOD_INSTRUCTIONS = "copy the content and subjects in {images}"   # the shipped words; {images} names the pictures
 MOSS_MOOD_STRENGTH = 0.4                          # the field-tested default: the picture remade, not traced
 MOSS_MOOD_LEAD = "In the look of {images}: "       # the role line it was trained with
 # core's edit layouts: which one a LoRA was trained with decides how its references reach the model. Ours and
@@ -1262,7 +1263,8 @@ def parse_config(config_json):
             tabs[name]["content_lora"] = str(t["content_lora"] if t.get("content_lora") else MOSS_CONTENT_LORA).strip()
             tabs[name]["content_strength"] = _f("content_strength", 0.0, 2.0, 1.0)
             # your own words, sent after the prompt
-            tabs[name]["instructions"] = str(t.get("instructions") or "")
+            tabs[name]["instructions"] = (t["instructions"] if isinstance(t.get("instructions"), str)
+                                          else MOSS_MOOD_INSTRUCTIONS)
             # when the pictures stop steering, as a share of the steps (1.0 = all the way)
             tabs[name]["hold_until"] = _f("hold_until", 0.05, 1.0, 1.0)
             # Match Ratio: the canvas takes the first moodboard picture's shape, the Latent tab keeps its size

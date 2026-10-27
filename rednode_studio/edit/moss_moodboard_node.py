@@ -247,8 +247,12 @@ class RedNodeMossRemake:
                                                                 "every ai-toolkit LoRA: ai-toolkit."}),
             },
             "optional": {
-                "instructions": ("STRING", {"multiline": True, "default": "",
-                                            "tooltip": "Words of your own, sent after the prompt: 'warmer light'."}),
+                "latent": ("LATENT", {"tooltip": "An empty latent of your own: its size and batch replace the "
+                                                 "megapixels canvas. With image to image, picture 1 is encoded at "
+                                                 "that size."}),
+                "instructions": ("STRING", {"multiline": True, "default": "copy the content and subjects in {images}",
+                                            "tooltip": "Words sent after the prompt. {images} names the pictures. "
+                                                       "Clear it, or write your own: 'warmer light'."}),
                 "style_words": ("STRING", {"multiline": True, "default": "",
                                            "tooltip": "Your own style words in place of the Style choice's."}),
                 "negative": ("STRING", {"multiline": True, "default": "",
@@ -268,7 +272,7 @@ class RedNodeMossRemake:
 
     def build(self, model, clip, vae, moodboard, prompt, quick, look_lora, look_strength, hold_until, style,
               style_lora, style_strength, megapixels, image_to_image, denoise, layout, instructions="",
-              style_words="", negative="", lead=""):
+              style_words="", negative="", lead="", latent=None):
         from ..workspace.workspace import MOSS_STYLES
         if quick in QUICK:
             look_strength, hold_until = QUICK[quick]
@@ -279,18 +283,30 @@ class RedNodeMossRemake:
             lead, instructions=instructions, use_content=False,
             style_lora="" if style_lora == NONE else style_lora, style_strength=style_strength, style_words=words)
         first = looks[0] if looks else None
-        w, h = canvas_for(first, megapixels)
+        batch = 1
+        if latent is not None and latent.get("samples") is not None:
+            # a wired latent sets the size and batch; its pixel size is its own grid times the VAE's
+            sm = latent["samples"]
+            f = (vae.spacial_compression_encode() if hasattr(vae, "spacial_compression_encode")
+                 else int(latent.get("downscale_ratio_spacial", 8)))
+            w, h, batch = int(sm.shape[-1]) * f, int(sm.shape[-2]) * f, int(sm.shape[0])
+        else:
+            w, h = canvas_for(first, megapixels)
         if image_to_image and first is not None:
             import comfy.utils
             px = comfy.utils.common_upscale(first.movedim(-1, 1), w, h, "lanczos", "center").movedim(1, -1)
-            latent = {"samples": vae.encode(px[:, :, :, :3])}
+            enc = vae.encode(px[:, :, :, :3])
+            out = {"samples": enc.repeat(batch, *([1] * (enc.dim() - 1))) if batch > 1 else enc}
             dn = float(denoise)
+        elif latent is not None:
+            out, dn = latent, 1.0
         else:
-            latent = {"samples": torch.zeros((1, 4, h // 8, w // 8)), "downscale_ratio_spacial": 8}
+            out = {"samples": torch.zeros((1, 4, h // 8, w // 8)), "downscale_ratio_spacial": 8}
             dn = 1.0
-        print("[RedNode MOSS Remake] canvas %d x %d%s" % (w, h, ", image to image at %.2f" % dn
-                                                             if dn < 1.0 else ""), flush=True)
-        return (model, positive, negative_c, latent, dn, text)
+        print("[RedNode MOSS Remake] canvas %d x %d%s%s" % (w, h, " (the wired latent)" if latent is not None else "",
+                                                            ", image to image at %.2f" % dn if dn < 1.0 else ""),
+              flush=True)
+        return (model, positive, negative_c, out, dn, text)
 
 
 NODE_CLASS_MAPPINGS = {"RedNodeMossRemake": RedNodeMossRemake}
