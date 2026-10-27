@@ -102,6 +102,9 @@ export const TAB_ORDER = [
   // Subject, Scene, the Krea 2 Moodboard and the Hero creator are sub-tabs of
   // this one (IDENTITY_SUBS); the Moodboard was a rail tab until 2026-09-25
   { id: "identity", label: "Krea 2 Identity", group: "edit" },
+  // MOSS Remake (2026-10-27): a tab of its own under Krea 2 Identity, shown only where the install switches it
+  // on; its settings stay under cfg.tabs.moss_mood
+  { id: "moss_mood", label: "MOSS Remake", group: "edit" },
   // captioning on its own page: a gallery, one picture to words, and a batch
   { id: "ai", label: "AI", group: "edit" },
   // the Detailer passes, run by the Workspace itself (refine_pipeline.py)
@@ -119,7 +122,7 @@ export const RAIL_GROUPS = [
   { id: "run", label: "Run", color: "#3b82f6", tabs: ["run"] },
   { id: "model", label: "Model", color: "#a855f7", tabs: ["models", "prompts", "camera", "loras"] },
   { id: "canvas", label: "Canvas", color: "#4a8fe0", tabs: ["latent", "i2i", "rerender", "paint", "editor"] },
-  { id: "identity", label: "Identity", color: "#eab308", tabs: ["identity"] },
+  { id: "identity", label: "Identity", color: "#eab308", tabs: ["identity", "moss_mood"] },
   { id: "refine", label: "Refine", color: "#38bdf8", tabs: ["ai", "detailer", "post"] },
   { id: "settings", label: "Settings", color: "#8a919b", tabs: ["overview", "advanced"] },
 ];
@@ -149,8 +152,6 @@ export const IDENTITY_SUBS = [
   // the Moodboard is Krea 2's style authority, so it lives with the other Krea 2
   // references (you, 2026-09-25); its gallery id stays "moodboard"
   { id: "moodboard", label: "KREA 2 MOODBOARD", tip: "Pictures that set the look, and the words taken from them." },
-  // the MOSS Moodboard (2026-10-23): MOSS-Image's look, the pictures as the edit encoder's references
-  { id: "moss_mood", label: "MOSS MOODBOARD", tip: "Pictures that set the look on a MOSS-Image rig: the model sees them as references, with the edit LoRA." },
 ];
 
 // The Tools tab's sub-tabs (the tab id is still "editor"). Re-angle, Swap and the
@@ -181,8 +182,8 @@ export const IMAGE_TABS = {
   subject: { label: "Subject", hint: "The person to preserve. The face you want kept." },
   scene: { label: "Scene", hint: "The place. A real image rebuilt as in-context latents." },
   moodboard: { label: "Krea 2 Moodboard", hint: "The look. Select several and they batch into one style signal." },
-  moss_mood: { label: "MOSS Moodboard", hint: "The look on a MOSS-Image rig. Select up to four and the model sees "
-             + "them as image 1 to image 4, with the edit LoRA." },
+  moss_mood: { label: "MOSS Remake", hint: "Picture in, picture out on a MOSS-Image rig: the pose, scene and look "
+             + "remade. Select up to four; the first leads." },
   ai: { label: "AI gallery", hint: "Pictures to turn into words. Nothing here reaches a "
        + "render: it is a work surface for captioning, one picture or a batch." },
 };

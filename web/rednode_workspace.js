@@ -1594,8 +1594,10 @@ function openPresetMenu(node, anchor) {
 function hiddenTabSet() {
   const raw = wsPref("HiddenTabs", []);
   const known = new Set(TAB_ORDER.map((t) => t.id));
-  return new Set((Array.isArray(raw) ? raw : [])
+  const out = new Set((Array.isArray(raw) ? raw : [])
     .map(String).filter((id) => known.has(id) && id !== "advanced"));
+  if (!mossMoodOn()) out.add("moss_mood");          // pinned, local-only
+  return out;
 }
 
 // ---- config ----------------------------------------------------------------
@@ -1623,8 +1625,8 @@ const TEXT_TABS_META = {
   text_scene: { label: "Scene", hint: "Pictures whose place or situation is described in words." },
 };
 const MULTI_TAB_IDS = ["moodboard", "moss_mood", ...TEXT_TAB_IDS];
-// the MOSS Moodboard's own settings, workspace.py's defaults
-const MOSS_MOOD_LORA = "moss_mood_v1_5000.safetensors";
+// the MOSS Remake's own settings, workspace.py's defaults
+const MOSS_MOOD_LORA = "moss_remake_v1.safetensors";
 const MOSS_CONTENT_LORA = "moss_content_v1_4200.safetensors";
 const MOSS_CONTENT_UI = false;   // the subject role is parked (workspace.MOSS_CONTENT_ON); its settings are kept
 const MOSS_MOOD_LEAD = "In the look of {images}: ";
@@ -2626,7 +2628,7 @@ async function uploadFiles(node, tabName, files) {
 const SEND_TARGETS = [
   ["i2i", "Img2Img"],
   ["moodboard", "Krea 2 Moodboard"],
-  ["moss_mood", "MOSS Moodboard"],
+  ["moss_mood", "MOSS Remake"],
   ["subject", "Subject (main)"],
   ["subject_person", "Subject (add a person)"],
   ["scene", "Scene"],
@@ -15112,7 +15114,7 @@ function railSubRows(node, cfg, tab) {
           add(id, label, id === hat,
               () => { node._rnHeroSub = id; props.rn_hero_sub = id; }, 2, null);
         }
-      } else if (s.id !== "moss_mood") {        // the MOSS Moodboard is one page, no inner tabs
+      } else if (s.id !== "moss_mood") {        // the MOSS Remake is one page, no inner tabs
         const key = "rn_identity_" + s.id;
         const iat = (node._rnIdInner || {})[s.id] || props[key] || "gallery";
         const t = cfg.tabs[s.id] || {};
@@ -17320,7 +17322,7 @@ function identityTabs(node, body) {
     strip.appendChild(b);
   }
   body.appendChild(strip);
-  // the Krea 2 Moodboard draws its own bar and inner tabs; the MOSS Moodboard is one page
+  // the Krea 2 Moodboard draws its own bar and inner tabs; the MOSS Remake is one page
   if (sub === "moodboard") { moodboardTabs(node, body); return; }
   if (sub === "moss_mood") { mossMoodTabs(node, body); return; }
 
@@ -18892,7 +18894,7 @@ function mossMoodTabs(node, body) {
   on.onclick = () => { t.on = !t.on; writeCfg(node); render(node); };
   const nm = document.createElement("span");
   nm.className = "nm";
-  nm.textContent = "MOSS Moodboard";
+  nm.textContent = "MOSS Remake";
   bar.append(on, nm);
   const n = Math.min(t.sel.length, MOSS_MOOD_REFS);
   for (const text of [
@@ -18926,11 +18928,12 @@ function mossMoodTabs(node, body) {
     body.appendChild(note);
   }
   // the gallery or the folder batch, one at a time, as on the other picture tabs
-  const view = sourceSwitch(node, body, "moss_mood", "Gallery", null,
+  const view = sourceSwitch(node, body, "moss_mood", "Gallery", null, [],
     [["queue", `Queue (${mossLineCount(node)})`, "The runs waiting, the one on now and the ones done: reorder, hold "
       + "or remove them."]]);
+  // the Queue is the runs alone: each one carries the settings it was added with
+  if (view === "queue") { mossQueuePage(node, body); return; }
   if (view === "own") galleryBody(node, body, "moss_mood", IMAGE_TABS.moss_mood, { multi: true, layout: "tabs" });
-  else if (view === "queue") mossQueuePage(node, body);
   else mossBatchBox(node, body, t);
   if (!MODEL_LISTS) fetchModelLists().then(() => render(node));
 
@@ -21937,6 +21940,13 @@ function renderPage(node) {
     Object.assign((node.properties ||= {}), { rn_tab: "editor", rn_editor_sub: "upscale" });
   }
   if (node._rnTab === "people") node._rnTab = "subject";     // People is part of Subject now
+  // MOSS Remake was an Identity page until 2026-10-27: a saved one opens its own tab now
+  if (node._rnTab === "identity" && (node._rnIdSub || node.properties?.rn_identity_sub) === "moss_mood") {
+    node._rnIdSub = "subject";
+    node._rnTab = mossMoodOn() ? "moss_mood" : "identity";
+    Object.assign((node.properties ||= {}), { rn_tab: node._rnTab, rn_identity_sub: "subject" });
+  }
+  if (node._rnTab === "moss_mood" && !mossMoodOn()) node._rnTab = "identity";
   if (identitySubs().some((s) => s.id === node._rnTab)) {
     node._rnIdSub = node._rnTab;
     (node.properties ||= {}).rn_identity_sub = node._rnTab;
@@ -22183,6 +22193,7 @@ function renderPage(node) {
                                gen: barSpec.gen !== false, center: !!barSpec.center })
     : null;
   if (cur === "identity") identityTabs(node, body);
+  else if (cur === "moss_mood") mossMoodTabs(node, body);
   else if (cur === "models") modelsBody(node, body);
   else if (cur === "prompts") promptsBody(node, body);
   else if (cur === "camera") cameraBody(node, body);
@@ -23568,7 +23579,7 @@ async function mossQueue(prompt) {
 const mossRepeats = (node) => Math.max(1, Math.min(20, Math.round(+node._rnCfg.tabs.moss_mood.batch_repeats || 1)));
 function mossBatchPrecheck(node) {
   const t = node._rnCfg.tabs.moss_mood;
-  if (!t.on) return "The MOSS Moodboard is switched off. Switch it on, then add the batch again.";
+  if (!t.on) return "The MOSS Remake is switched off. Switch it on, then add the batch again.";
   if (!t.look_on) return "Look is off, so the folder pictures would not be sent. Turn Look on first.";
   return "";
 }
@@ -23581,7 +23592,8 @@ const mossFileUrl = (r, px) => {
   const q = new URLSearchParams({ filename: r.filename || "", subfolder: r.subfolder || "", type: r.type || "output" });
   return api.apiURL(px ? `/rednode/thumb?${q}&px=${px}` : `/view?${q}`);
 };
-const mossShowQueue = (node) => sourceView(node, "moss_mood", [["queue"]]) === "queue";
+const mossShowQueue = (node) => sourceView(node, "moss_mood", [["queue"]]) === "queue"
+  && node._rnTab === "moss_mood";
 
 async function mossAddToLine(node, order) {
   const why = mossBatchPrecheck(node);

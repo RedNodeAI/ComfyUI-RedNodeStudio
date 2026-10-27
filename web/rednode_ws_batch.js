@@ -469,7 +469,7 @@ export function batchStrip(node, key, host, opts = {}) {
     pstate.textContent = "The thumbnails tick as they finish.";
   }
   peek.append(pimg, pstate);
-  // a page may show more about the picture under its closer look (the MOSS Moodboard: its earlier runs)
+  // a page may show more about the picture under its closer look (the MOSS Remake: its earlier runs)
   if (at >= 0) opts.peekExtra?.(at, peek);
   cols.appendChild(peek);
 
@@ -518,7 +518,7 @@ export function batchStrip(node, key, host, opts = {}) {
       render(node);
     };
     t.oncontextmenu = (ev) => { ev.preventDefault?.(); toggle(); };
-    // a page may badge a picture top left (the MOSS Moodboard: how many times it has run)
+    // a page may badge a picture top left (the MOSS Remake: how many times it has run)
     const badge = opts.badge?.(f, i);
     if (badge) {
       const bg = document.createElement("span");
@@ -687,8 +687,9 @@ export function sourceView(node, key, extras = []) {
   return extras.some(([id]) => id === all[key]) ? all[key] : "own";
 }
 
-export function sourceSwitch(node, host, key, ownLabel, onPick, extras = []) {
-  const cur = sourceView(node, key, extras);
+// `after` are views that come after the folder, as [id, label, why]
+export function sourceSwitch(node, host, key, ownLabel, onPick, extras = [], after = []) {
+  const cur = sourceView(node, key, [...extras, ...after]);
   const row = document.createElement("div");
   row.className = "rn-ws-row";
   row.style.cssText = "gap:6px;align-items:center";
@@ -701,6 +702,7 @@ export function sourceSwitch(node, host, key, ownLabel, onPick, extras = []) {
     ...extras,
     ["batch", "Batch folder", "Show the folder batch. It runs from its own buttons, "
       + "one picture per queue."],
+    ...after,
   ]) {
     const b = document.createElement("button");
     b.className = "rn-ws-btn";

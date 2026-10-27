@@ -1,4 +1,4 @@
-"""RedNode MOSS Moodboard: a moodboard into MOSS-Image through the Look LoRA, picture in, picture out.
+"""RedNode MOSS Remake: pictures into MOSS-Image through the Remake LoRA, picture in, picture out.
 
 MOSS-Image has no reference path of its own; the pictures ride core's edit encoder and the Look LoRA decides what
 is taken from them. In use its strength is a copy-to-new dial: about 0.3 copies the pose and scene closely, 0.4
@@ -6,13 +6,13 @@ remakes them in its own way, 1.0 lets a written place replace the background. Th
 (shaped like picture 1, or picture 1 itself for image to image) and the denoise to sample it at.
 
 The subject role (the Content LoRA) stays in moss_build for the Workspace's later use; the node does not offer it.
-Registered from local/ while the MOSS moodboard is pinned (see workspace.MOSS_MOOD_ON).
+Registered from local/ while the MOSS Remake is pinned (see workspace.MOSS_MOOD_ON).
 """
 import torch
 
 MAX_REFS = 4          # the edit encoder reads four pictures at most
 REF_PX = 1024         # the long side a reference is sent at (the LoRAs trained at 1 MP)
-LOOK_DEFAULT = "moss_mood_v1_5000.safetensors"
+LOOK_DEFAULT = "moss_remake_v1.safetensors"
 CONTENT_DEFAULT = "moss_content_v1_4200.safetensors"   # the Workspace's dormant subject role
 NONE = "None"
 LOOK_STRENGTH = 0.4   # the field-tested default: 0.3 close copy, 0.4 remake, 0.65 the prompt leads more
@@ -135,7 +135,7 @@ def compose(role, prompt, instructions=""):
 
 def moss_build(model, clip, vae, prompt, subjects, looks, look_lora=NONE, look_strength=1.0, content_lora=NONE,
                content_strength=1.0, hold_until=1.0, layout="ai-toolkit", negative="", lead="",
-               who="RedNode MOSS Moodboard", instructions="", use_look=True, use_content=True,
+               who="RedNode MOSS Remake", instructions="", use_look=True, use_content=True,
                style_lora="", style_strength=1.0, style_words="", style_hash=""):
     """The node and the Workspace tab share this. subjects / looks are lists of single pictures; the subject is
     Picture 1, the looks follow, four in all. use_look / use_content switch a role off with its pictures still
@@ -197,7 +197,7 @@ def canvas_for(first, megapixels):
     return w, h
 
 
-class RedNodeMossMoodboard:
+class RedNodeMossRemake:
     """Moodboard pictures in; MOSS-Image model, conditioning, canvas and denoise out."""
 
     @classmethod
@@ -220,7 +220,7 @@ class RedNodeMossMoodboard:
                           "tooltip": "Custom uses Look Strength and Hold Until below. Close Copy 0.30, Remake 0.40, "
                                      "Prompt Leads 0.40 with Hold 0.15, Prompt Pose 0.65 with Hold 0.15, New "
                                      "Location 1.00 (a written place replaces the background)."}),
-                "look_lora": (loras, {"default": look_def, "tooltip": "The MOSS Moodboard Look LoRA."}),
+                "look_lora": (loras, {"default": look_def, "tooltip": "The MOSS Remake LoRA (moss_remake_v1)."}),
                 "look_strength": ("FLOAT", {"default": LOOK_STRENGTH, "min": 0.0, "max": 2.0, "step": 0.05,
                                             "tooltip": "How far from the pictures. 0.25 to 0.3 copies the pose and "
                                                        "scene closely, 0.35 to 0.45 remakes them in its own way, "
@@ -288,10 +288,10 @@ class RedNodeMossMoodboard:
         else:
             latent = {"samples": torch.zeros((1, 4, h // 8, w // 8)), "downscale_ratio_spacial": 8}
             dn = 1.0
-        print("[RedNode MOSS Moodboard] canvas %d x %d%s" % (w, h, ", image to image at %.2f" % dn
+        print("[RedNode MOSS Remake] canvas %d x %d%s" % (w, h, ", image to image at %.2f" % dn
                                                              if dn < 1.0 else ""), flush=True)
         return (model, positive, negative_c, latent, dn, text)
 
 
-NODE_CLASS_MAPPINGS = {"RedNodeMossMoodboard": RedNodeMossMoodboard}
-NODE_DISPLAY_NAME_MAPPINGS = {"RedNodeMossMoodboard": "RedNode MOSS Moodboard"}
+NODE_CLASS_MAPPINGS = {"RedNodeMossRemake": RedNodeMossRemake}
+NODE_DISPLAY_NAME_MAPPINGS = {"RedNodeMossRemake": "RedNode MOSS Remake"}

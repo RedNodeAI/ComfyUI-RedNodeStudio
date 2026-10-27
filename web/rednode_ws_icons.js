@@ -20,6 +20,9 @@ const TAB_IDS = ["overview", "models", "prompts", "camera", "loras", "latent", "
 export const TAB_ICONS = Object.fromEntries(TAB_IDS.map((id) => [id, png(id)]));
 // the AI tab has no drawn icon in icons/, so it carries a line-art one: a spark,
 // the same mark the auto prompt sections use
+// MOSS Remake: two arrows round a frame, a picture made again
+TAB_ICONS.moss_mood = svg('<path d="M4 12a8 8 0 0 1 13.7-5.6L20 4v6h-6l2.3-2.3A6 6 0 0 0 6 12"/>'
+                          + '<path d="M20 12a8 8 0 0 1-13.7 5.6L4 20v-6h6l-2.3 2.3A6 6 0 0 0 18 12"/>');
 TAB_ICONS.ai = svg('<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/>');
 
 // THE SUB-TABS' ICONS, for the strip in a page header: the same weight as the rail's,

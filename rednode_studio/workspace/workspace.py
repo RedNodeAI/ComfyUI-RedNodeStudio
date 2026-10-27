@@ -470,7 +470,7 @@ _OLD_TAP_ALL = ("refs", "source", "reangle", "swap", "passes", "final")
 TAP_PX = (320, 512, 768, 1024, 1536, 0)
 
 # the tab names the Run tab's log uses
-RUN_TAB_NAMES = {"subject": "Subject", "scene": "Scene", "moodboard": "Moodboard", "moss_mood": "MOSS Moodboard",
+RUN_TAB_NAMES = {"subject": "Subject", "scene": "Scene", "moodboard": "Moodboard", "moss_mood": "MOSS Remake",
                  "i2i": "Img2Img", "text_style": "Image to text Style",
                  "text_subject": "Image to text Subject", "text_scene": "Image to text Scene"}
 
@@ -480,7 +480,7 @@ TEXT_TABS = ("text_style", "text_subject", "text_scene")
 # swap_ref: the Swap page's own gallery, read only when Swap's reference is "own"
 # editor_src: the Editor tab's source, what Re-angle, Realism and Swap edit
 # ai: the AI tab's own gallery, for captioning a picture without turning anything on
-# moss_mood: the MOSS Moodboard, the look for a MOSS-Image rig (below)
+# moss_mood: the MOSS Remake, the look for a MOSS-Image rig (below)
 IMAGE_TABS = ("i2i", "subject", "subject2", "subject3", "scene", "moodboard", "moss_mood",
               "swap_ref", "editor_src", "ai") + TEXT_TABS
 # the tabs with an auto prompt, and the ones whose selection is a list
@@ -495,7 +495,7 @@ MULTI_TABS = ("moodboard", "moss_mood") + TEXT_TABS
 # Detailer pass afterwards. Its selected pictures go to the model as the references of core's edit encoder
 # (image 1, image 2 ...) with the multi-reference edit LoRA on the model, and a lead names them before the prompt.
 # Nothing happens on any other rig: the Krea 2 Moodboard is Krea 2's style authority, this one is MOSS's.
-MOSS_MOOD_LORA = "moss_mood_v1_5000.safetensors"   # our look LoRA (hub projects/lora-training/moss_moodboard)
+MOSS_MOOD_LORA = "moss_remake_v1.safetensors"   # our look LoRA (hub projects/lora-training/moss_moodboard)
 # our content LoRA: named here, it turns the subject role on (the Subject tab's picture becomes Picture 1);
 # empty, the tab carries the look only. The tab starts empty: the name is the switch.
 MOSS_CONTENT_LORA = "moss_content_v1_4200.safetensors"
@@ -541,7 +541,7 @@ def moss_mood_names(n):
 
 
 def moss_mood_text(lead, n, text):
-    """The prompt the MOSS Moodboard sends: the lead with {images} and {n} filled in, then the row's words. An
+    """The prompt the MOSS Remake sends: the lead with {images} and {n} filled in, then the row's words. An
     empty lead sends the words alone: the text is the switch."""
     lead = str(lead or "")
     if lead.strip():
@@ -3865,17 +3865,17 @@ class RedNodeStudioWorkspace:
                 _mm_picks = list(_mm["sel"])[:MOSS_MOOD_REFS]
             if _mm_picks:
                 moss_refs = [load_image(_mm["images"][i], MOSS_MOOD_PX) for i in _mm_picks]
-                print("[RedNode Workspace] MOSS Moodboard: %d picture(s) as references: %s"
+                print("[RedNode Workspace] MOSS Remake: %d picture(s) as references: %s"
                       % (len(moss_refs), ", ".join(_mm["images"][i] for i in _mm_picks)), flush=True)
         if moss_refs and not _mm.get("look_on", True):
-            print("[RedNode Workspace] MOSS Moodboard: Look is off, the moodboard pictures sit out", flush=True)
+            print("[RedNode Workspace] MOSS Remake: Look is off, the moodboard pictures sit out", flush=True)
             moss_refs = []
         # the subject role: with Content on, the Subject tab's picture is Picture 1
         moss_subject = []
         if (MOSS_MOOD_ON and MOSS_CONTENT_ON and _mm["on"] and _mm.get("content_on") and _mm.get("content_lora")
                 and subject is not None):
             moss_subject = [subject]
-            print("[RedNode Workspace] MOSS Moodboard: the Subject picture is Picture 1 (%s)" % _mm["content_lora"],
+            print("[RedNode Workspace] MOSS Remake: the Subject picture is Picture 1 (%s)" % _mm["content_lora"],
                   flush=True)
 
         # the other people: picked in order in the Subject gallery, then any left on the
@@ -4319,7 +4319,7 @@ class RedNodeStudioWorkspace:
                     and _lrigs[cfg["models"]["active"]].get("clip_type") == "moss_image"):
                 _bw, _bh = lw, lh
                 lw, lh = ratio_canvas(lw, lh, int(moss_refs[0].shape[2]), int(moss_refs[0].shape[1]))
-                print("[RedNode Workspace] MOSS Moodboard Match Ratio: %d x %d becomes %d x %d, the first "
+                print("[RedNode Workspace] MOSS Remake Match Ratio: %d x %d becomes %d x %d, the first "
                       "picture's shape" % (_bw, _bh, lw, lh), flush=True)
             # the scale slider multiplies the base canvas; 2.0 is four times the pixels
             lw = int(lw * lc["scale"]) // 8 * 8
@@ -4349,7 +4349,7 @@ class RedNodeStudioWorkspace:
                 and not (it["on"] and not it["prompt_only"] and i2i_img is not None)):
             _iv = vae if vae is not None else rig_vae
             if _iv is None:
-                print("[RedNode Workspace] MOSS Moodboard Image To Image: no VAE on the rig or wired, so the "
+                print("[RedNode Workspace] MOSS Remake Image To Image: no VAE on the rig or wired, so the "
                       "canvas stays empty", flush=True)
             else:
                 import comfy.utils as _cutils
@@ -4365,7 +4365,7 @@ class RedNodeStudioWorkspace:
                     _ienc = _ienc.repeat(_ib, 1, 1, 1)
                 latent = {"samples": _ienc}
                 denoise_out = float(_mm["i2i_denoise"])
-                print("[RedNode Workspace] MOSS Moodboard Image To Image: picture 1 is the canvas, %d x %d, "
+                print("[RedNode Workspace] MOSS Remake Image To Image: picture 1 is the canvas, %d x %d, "
                       "denoise %.2f" % (_iw, _ih, denoise_out), flush=True)
 
         # output_latent must never leave here as None. It used to be allowed to, and a
@@ -5179,9 +5179,9 @@ class RedNodeStudioWorkspace:
                 _enc_clip = lora_clip if lora_clip is not None else clip
                 _rig_is_moss = bool(_rigs_now and _rigs_now[cfg["models"]["active"]].get("clip_type") == "moss_image")
                 if moss_refs and not _rig_is_krea2 and not _rig_is_moss:
-                    print("[RedNode Workspace] MOSS Moodboard sits out: rig %r is not a MOSS-Image rig"
+                    print("[RedNode Workspace] MOSS Remake sits out: rig %r is not a MOSS-Image rig"
                           % (rig_name or "this rig"), flush=True)
-                    _run.note("MOSS Moodboard sits out: the active rig is not a MOSS-Image rig", "warn")
+                    _run.note("MOSS Remake sits out: the active rig is not a MOSS-Image rig", "warn")
                 if _rig_is_krea2:
                     from ..krea2.rednode import Krea2RedNode
                     positive, negative = Krea2RedNode().encode(
@@ -5209,7 +5209,7 @@ class RedNodeStudioWorkspace:
                         instructions=_mm.get("instructions", ""),
                         style_lora=_mst["lora"] if _mst else "", style_strength=_mst["strength"] if _mst else 0.0,
                         style_words=_mst["words"] if _mst else "", style_hash=_mst.get("hash", "") if _mst else "")
-                    _run.note("MOSS Moodboard: %s%d look picture(s)" % (
+                    _run.note("MOSS Remake: %s%d look picture(s)" % (
                         "subject + " if moss_subject else "", len(moss_refs)))
                 else:
                     positive = plain_encode(_enc_clip, (_prow or {}).get("text", ""))
