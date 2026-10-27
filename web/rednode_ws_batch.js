@@ -32,7 +32,7 @@ export function batchState(node, key) {
  *  Its own listeners rather than the paint run waiters: a batch must not depend
  *  on, or interfere with, the Paint tab's progress machinery.
  */
-function waitForRun(promptId) {
+export function waitForRun(promptId) {
   const id = String(promptId || "");
   if (!id) return Promise.resolve({ ok: false, why: "no prompt id came back" });
   return new Promise((resolve) => {
@@ -395,7 +395,7 @@ export function batchStrip(node, key, host, opts = {}) {
   // appears with a selection, so an empty selection cannot be confusing; Run All
   // sits to its left and keeps its place whether or not one is showing.
   const blue = ";background:#2b3a4d;color:#cfe6ff;border-color:#3d5570";
-  if (st.files.length && !st.running) {
+  if (st.files.length && !st.running && opts.runButtons !== false) {
     const all = btn(head, opts.runLabel || "Run All Batch",
       "Run every picture in turn, one per queue. A picture that fails is marked "
       + "and the rest carry on.",
@@ -469,6 +469,8 @@ export function batchStrip(node, key, host, opts = {}) {
     pstate.textContent = "The thumbnails tick as they finish.";
   }
   peek.append(pimg, pstate);
+  // a page may show more about the picture under its closer look (the MOSS Moodboard: its earlier runs)
+  if (at >= 0) opts.peekExtra?.(at, peek);
   cols.appendChild(peek);
 
   const right = document.createElement("div");
@@ -516,6 +518,15 @@ export function batchStrip(node, key, host, opts = {}) {
       render(node);
     };
     t.oncontextmenu = (ev) => { ev.preventDefault?.(); toggle(); };
+    // a page may badge a picture top left (the MOSS Moodboard: how many times it has run)
+    const badge = opts.badge?.(f, i);
+    if (badge) {
+      const bg = document.createElement("span");
+      bg.textContent = badge;
+      bg.style.cssText = "position:absolute;left:2px;top:2px;font-size:10px;font-weight:700;line-height:1;"
+                       + "padding:2px 4px;border-radius:3px;background:#000b;color:#e8ecf1";
+      t.appendChild(bg);
+    }
     if (failed || done) {
       const mark = document.createElement("span");
       mark.textContent = failed ? "✕" : "✓";
