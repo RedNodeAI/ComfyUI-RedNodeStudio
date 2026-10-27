@@ -179,7 +179,7 @@ function readCfg(node) {
   // goes, and when it was switched on, which is how two shelves are told apart
   d.override = !!d.override;
   d.override_tabs = Array.isArray(d.override_tabs)
-    ? SEND_TO.map(([id]) => id).filter((id) => d.override_tabs.includes(id))
+    ? sendTargets().map(([id]) => id).filter((id) => d.override_tabs.includes(id))
     : [...OVERRIDE_DEFAULT];
   d.override_at = typeof d.override_at === "number" ? d.override_at : 0;
   return d;
@@ -229,7 +229,12 @@ const SEND_TO = [
 // they stay a choice.
 // editor_src is the Tools source picture: Re-render reads it, and so do Re-angle and Swap
 const OVERRIDE_LABEL = { i2i: "Img2Img", editor_src: "Re-render", subject: "Subject",
-                         scene: "Scene", moodboard: "Moodboard" };
+                         scene: "Scene", moodboard: "Moodboard", moss_mood: "MOSS Moodboard" };
+// the MOSS Moodboard joins the sends and the override while this install has its tab switched on
+// (window.rnMossMoodboard, set by a local file); the shipped pack has no such tab
+function sendTargets() {
+  return globalThis.window?.rnMossMoodboard ? [...SEND_TO, ["moss_mood", "MOSS Moodboard"]] : SEND_TO;
+}
 const OVERRIDE_DEFAULT = ["i2i", "editor_src"];
 
 function workspaces() {
@@ -340,7 +345,8 @@ function sendTo(entry, tab, owner = null) {
   if (!t.images.includes(entry)) t.images.push(entry);
   // the picture is the one in use on that tab, which is what "send" means
   const at = t.images.indexOf(entry);
-  t.sel = Array.isArray(t.sel) ? [at] : at;
+  t.sel = tab === "moss_mood" && Array.isArray(t.sel) ? [at, ...t.sel.filter((i) => i !== at)]
+        : Array.isArray(t.sel) ? [at] : at;
   if (t.on === false) t.on = true;
   if (cfgW) cfgW.value = JSON.stringify(cfg);
   ws._rnCfg = null;
@@ -370,7 +376,7 @@ function cellMenu(node, entry, index, ev) {
     b.onclick = () => { menu.remove(); run(); };
     menu.appendChild(b);
   };
-  for (const [tab, label] of SEND_TO) item(`Send to ${label}`, () => sendTo(entry, tab, node._rnShelfOwner || null));
+  for (const [tab, label] of sendTargets()) item(`Send to ${label}`, () => sendTo(entry, tab, node._rnShelfOwner || null));
   item("Open the picture", () => window.open(viewUrl(entry), "_blank", "noopener"));
   item("Copy its name", () => navigator.clipboard?.writeText?.(entry));
   item("Take it off the shelf (Delete)", () => takeOff(node, index));
@@ -485,7 +491,7 @@ function render(node) {
   if (cfg.override) {
     const chips = document.createElement("div");
     chips.className = "rn-shelf-chips";
-    for (const [id, name] of SEND_TO) {
+    for (const [id, name] of sendTargets()) {
       const b = document.createElement("button");
       const ticked = cfg.override_tabs.includes(id);
       b.className = "rn-shelf-chip" + (ticked ? " on" : "");

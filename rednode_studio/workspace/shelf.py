@@ -23,7 +23,7 @@ from . import workspace as _ws
 # to" offers, because it is the same act said once instead of every time: this
 # picture, on that tab. Ticking one is as deliberate as a send, so an overridden
 # tab is switched on for the run the way a send switches it on.
-OVERRIDE_TABS = ("i2i", "editor_src", "subject", "scene", "moodboard")
+OVERRIDE_TABS = ("i2i", "editor_src", "subject", "scene", "moodboard", "moss_mood")
 # Img2Img and the Editor's source to begin with: both are "the picture I am
 # working on", and which of the two renders depends on the Editor's own switch
 # (Edit is the output), so an override aimed at one alone looked broken when the
