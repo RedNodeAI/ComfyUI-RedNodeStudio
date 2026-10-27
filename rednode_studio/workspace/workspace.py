@@ -1235,9 +1235,16 @@ def parse_config(config_json):
                     return max(lo, min(hi, float(t.get(key, default))))
                 except (TypeError, ValueError):
                     return default
-            # the subject role: a content LoRA named here puts the Subject tab's picture in as Picture 1
-            tabs[name]["content_lora"] = str(t.get("content_lora") or "").strip()
+            # the two roles, each a toggle: Look sends the tab's pictures with the look LoRA, Content puts the
+            # Subject tab's picture in as Picture 1 with the content LoRA. A workflow from before the toggles
+            # had Content on exactly when a content LoRA was named.
+            tabs[name]["look_on"] = bool(t.get("look_on", True))
+            _had_name = bool(str(t.get("content_lora") or "").strip())
+            tabs[name]["content_on"] = bool(t.get("content_on", _had_name))
+            tabs[name]["content_lora"] = str(t["content_lora"] if t.get("content_lora") else MOSS_CONTENT_LORA).strip()
             tabs[name]["content_strength"] = _f("content_strength", 0.0, 2.0, 1.0)
+            # your own words, sent after the prompt
+            tabs[name]["instructions"] = str(t.get("instructions") or "")
             # when the pictures stop steering, as a share of the steps (1.0 = all the way)
             tabs[name]["hold_until"] = _f("hold_until", 0.05, 1.0, 1.0)
         if name == "subject":
@@ -3823,9 +3830,12 @@ class RedNodeStudioWorkspace:
                 moss_refs = [load_image(_mm["images"][i], MOSS_MOOD_PX) for i in _mm_picks]
                 print("[RedNode Workspace] MOSS Moodboard: %d picture(s) as references: %s"
                       % (len(moss_refs), ", ".join(_mm["images"][i] for i in _mm_picks)), flush=True)
-        # the subject role: with a content LoRA named on the tab, the Subject tab's picture is Picture 1
+        if moss_refs and not _mm.get("look_on", True):
+            print("[RedNode Workspace] MOSS Moodboard: Look is off, the moodboard pictures sit out", flush=True)
+            moss_refs = []
+        # the subject role: with Content on, the Subject tab's picture is Picture 1
         moss_subject = []
-        if MOSS_MOOD_ON and _mm["on"] and _mm.get("content_lora") and subject is not None:
+        if MOSS_MOOD_ON and _mm["on"] and _mm.get("content_on") and _mm.get("content_lora") and subject is not None:
             moss_subject = [subject]
             print("[RedNode Workspace] MOSS Moodboard: the Subject picture is Picture 1 (%s)" % _mm["content_lora"],
                   flush=True)
@@ -5111,16 +5121,16 @@ class RedNodeStudioWorkspace:
                     # THE MOSS MOODBOARD: the subject (Picture 1, with the content LoRA) and the moodboard
                     # pictures (the look LoRA) ride core's edit encoder; the same code as the standalone node
                     from ..edit.moss_moodboard_node import moss_build
-                    # the default lead, or none, gives the built role line; a lead of your own is used as written
-                    _lead = str(_mm["lead"] or "")
-                    _lead = ("" if _lead.strip() in ("", MOSS_MOOD_LEAD.strip())
-                             else moss_mood_text(_lead, len(moss_subject) + len(moss_refs), ""))
+                    # the role line is always the built one (the Look / Content toggles decide it); your own
+                    # words ride the Instructions box. The old Lead field is read for old workflows only.
+                    _lead = ""
                     model, positive, negative, _mm_text = moss_build(
                         model, _enc_clip, vae if vae is not None else rig_vae, (_prow or {}).get("text", ""),
                         moss_subject, moss_refs, look_lora=_mm["lora"], look_strength=_mm["lora_strength"],
                         content_lora=_mm.get("content_lora", ""), content_strength=_mm.get("content_strength", 1.0),
                         hold_until=_mm.get("hold_until", 1.0), layout=_mm.get("layout") or MOSS_MOOD_LAYOUT,
-                        negative=(_prow or {}).get("negative", ""), lead=_lead, who="RedNode Workspace")
+                        negative=(_prow or {}).get("negative", ""), lead=_lead, who="RedNode Workspace",
+                        instructions=_mm.get("instructions", ""))
                     _run.note("MOSS Moodboard: %s%d look picture(s)" % (
                         "subject + " if moss_subject else "", len(moss_refs)))
                 else:

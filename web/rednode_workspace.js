@@ -1623,6 +1623,7 @@ const TEXT_TABS_META = {
 const MULTI_TAB_IDS = ["moodboard", "moss_mood", ...TEXT_TAB_IDS];
 // the MOSS Moodboard's own settings, workspace.py's defaults
 const MOSS_MOOD_LORA = "moss_mood_v1_5000.safetensors";
+const MOSS_CONTENT_LORA = "moss_content_v1_3000.safetensors";
 const MOSS_MOOD_LEAD = "In the look of {images}: ";
 const MOSS_MOOD_LAYOUTS = ["ai-toolkit", "ai-toolkit (kv_cache off)", "Moss-Image-Edit"];
 const MOSS_MOOD_REFS = 4;
@@ -1785,8 +1786,11 @@ export function readCfg(node) {
       if (!Number.isFinite(+t.lora_strength)) t.lora_strength = 1;
       if (typeof t.lead !== "string") t.lead = MOSS_MOOD_LEAD;
       if (!MOSS_MOOD_LAYOUTS.includes(t.layout)) t.layout = MOSS_MOOD_LAYOUTS[0];
-      // the subject role: a content LoRA named here puts the Subject picture in as Picture 1 ("" is off)
-      if (typeof t.content_lora !== "string") t.content_lora = "";
+      // the two roles: Look on, Content off until turned on; the content LoRA named ready
+      if (typeof t.look_on !== "boolean") t.look_on = true;
+      if (typeof t.content_on !== "boolean") t.content_on = !!t.content_lora;
+      if (typeof t.content_lora !== "string" || !t.content_lora) t.content_lora = MOSS_CONTENT_LORA;
+      if (typeof t.instructions !== "string") t.instructions = "";
       if (!Number.isFinite(+t.content_strength)) t.content_strength = 1;
       if (!Number.isFinite(+t.hold_until)) t.hold_until = 1;
     }
@@ -18831,12 +18835,10 @@ function mossMoodTabs(node, body) {
   nm.textContent = "MOSS Moodboard";
   bar.append(on, nm);
   const n = Math.min(t.sel.length, MOSS_MOOD_REFS);
-  const loraShort = String(t.lora || "").split(/[\\/]/).pop().replace(/\.(safetensors|pt|ckpt)$/i, "");
   for (const text of [
     `Batch: ${!t.on ? "Off" : t.random ? "Random" : `${n} of ${t.images.length} Image${t.images.length === 1 ? "" : "s"}`}`,
-    `LoRA: ${t.lora ? loraShort : "None"}`,
-    `Strength: ${Number(t.lora_strength).toFixed(2)}`,
-    `Subject: ${t.content_lora ? `On at ${Number(t.content_strength).toFixed(2)}` : "Off"}`,
+    `Look: ${t.look_on ? `On at ${Number(t.lora_strength).toFixed(2)}` : "Off"}`,
+    `Content: ${t.content_on ? `On at ${Number(t.content_strength).toFixed(2)}` : "Off"}`,
   ]) {
     const c = document.createElement("span");
     c.className = "rn-ws-chip";
@@ -18862,75 +18864,60 @@ function mossMoodTabs(node, body) {
   }
   galleryBody(node, body, "moss_mood", IMAGE_TABS.moss_mood, { multi: true, layout: "tabs" });
 
-  // the LoRA and the lead: one card under the grid
+  // the roles, their LoRAs and dials, your own words, and what is sent: one card under the grid
   const card = document.createElement("div");
   card.className = "rn-ws-card";
   const ch = document.createElement("div");
   ch.className = "ch";
-  ch.textContent = "STYLE TRANSFER";
+  ch.textContent = "LOOK AND CONTENT";
   card.appendChild(ch);
   const note = document.createElement("div");
   note.className = "rn-ws-note";
-  note.textContent = "The selected pictures go to the model as references, four at most. The Look LoRA carries "
-                   + "their style onto your prompt; with a Content LoRA named, the Subject tab's picture goes "
-                   + "first and is carried into the scene. The role line naming them is written for you.";
+  note.textContent = "Look carries the style of the pictures above onto your prompt. Content carries the "
+                   + "Subject tab's picture into the scene. Turn on one or both.";
   card.appendChild(note);
 
-  const fileRow = document.createElement("div");
-  fileRow.className = "rn-ws-filerow";
-  fileRow.title = "The multi-reference edit LoRA, on the model for this render. None sends the pictures alone.";
-  const fl = document.createElement("span");
-  fl.className = "k";
-  fl.textContent = "Look LoRA";
-  const fi = document.createElement("input");
-  fi.type = "text";
-  fi.className = "rn-ws-filebox";
-  fi.value = t.lora || "";
-  fi.placeholder = "None";
-  makePicker(fi, () => MODEL_LISTS?.loras || [], (v) => { t.lora = v || ""; writeCfg(node); render(node); },
-             { current: () => t.lora || "", emptyLabel: "none", recent: "loras" });
-  fileRow.append(fl, fi);
-  card.appendChild(fileRow);
+  // the two role toggles
+  const roles = document.createElement("div");
+  roles.className = "rn-ws-row";
+  const roleBtn = (label, key, choice, tip) => {
+    const b = document.createElement("button");
+    b.className = "rn-ws-btn" + (t[key] ? " on" : "");
+    b.style.cssText = "width:auto;padding:4px 14px";
+    b.textContent = label;
+    b.title = tip;
+    b.dataset.choice = choice;
+    b.onclick = () => { t[key] = !t[key]; writeCfg(node); render(node); };
+    return b;
+  };
+  roles.append(
+    roleBtn("Look", "look_on", "moss_mood_role_look", "Carry the look of the pictures above."),
+    roleBtn("Content", "content_on", "moss_mood_role_content", "Carry the Subject tab's picture into the scene."));
+  card.appendChild(roles);
 
-  const sRow = document.createElement("div");
-  sRow.className = "rn-ws-row";
-  const sl = document.createElement("span");
-  sl.className = "rn-ws-note";
-  sl.textContent = "Look Strength";
-  const si = document.createElement("input");
-  si.type = "number";
-  si.min = 0; si.max = 2; si.step = 0.05;
-  si.value = Number(t.lora_strength).toFixed(2);
-  si.title = "How strongly the look is carried. 1.0 is what the Look LoRA was trained at.";
-  si.addEventListener("change", () => {
-    const v = parseFloat(si.value);
-    if (Number.isFinite(v)) { t.lora_strength = Math.max(0, Math.min(2, v)); writeCfg(node); render(node); }
-  });
-  sRow.append(sl, si);
-  card.appendChild(sRow);
-
-  // the subject role: a Content LoRA named here puts the Subject tab's picture first; empty is off
-  const cRow = document.createElement("div");
-  cRow.className = "rn-ws-filerow";
-  cRow.title = "The LoRA that carries the Subject tab's picture into the scene. Empty: the look only.";
-  const cl = document.createElement("span");
-  cl.className = "k";
-  cl.textContent = "Content LoRA";
-  const ci = document.createElement("input");
-  ci.type = "text";
-  ci.className = "rn-ws-filebox";
-  ci.dataset.choice = "moss_mood_content";
-  ci.value = t.content_lora || "";
-  ci.placeholder = "None: look only";
-  makePicker(ci, () => MODEL_LISTS?.loras || [], (v) => { t.content_lora = v || ""; writeCfg(node); render(node); },
-             { current: () => t.content_lora || "", emptyLabel: "none", recent: "loras" });
-  cRow.append(cl, ci);
-  card.appendChild(cRow);
-
-  // number rows: the content dial and when the pictures stop steering
-  const numRow = (label, key, lo, hi, step, tip, choice) => {
+  const fileRow = (label, key, choice, tip, dim) => {
+    const r = document.createElement("div");
+    r.className = "rn-ws-filerow";
+    r.title = tip;
+    if (dim) r.style.opacity = "0.45";
+    const l = document.createElement("span");
+    l.className = "k";
+    l.textContent = label;
+    const i = document.createElement("input");
+    i.type = "text";
+    i.className = "rn-ws-filebox";
+    i.dataset.choice = choice;
+    i.value = t[key] || "";
+    i.placeholder = "None";
+    makePicker(i, () => MODEL_LISTS?.loras || [], (v) => { t[key] = v || ""; writeCfg(node); render(node); },
+               { current: () => t[key] || "", emptyLabel: "none", recent: "loras" });
+    r.append(l, i);
+    card.appendChild(r);
+  };
+  const numRow = (label, key, lo, hi, step, tip, choice, dim) => {
     const r = document.createElement("div");
     r.className = "rn-ws-row";
+    if (dim) r.style.opacity = "0.45";
     const l = document.createElement("span");
     l.className = "rn-ws-note";
     l.textContent = label;
@@ -18947,8 +18934,16 @@ function mossMoodTabs(node, body) {
     r.append(l, i);
     card.appendChild(r);
   };
+  fileRow("Look LoRA", "lora", "moss_mood_look", "The LoRA that carries the look. None sends the pictures alone.",
+          !t.look_on);
+  numRow("Look Strength", "lora_strength", 0, 2, 0.05,
+         "How strongly the look is carried. 1.0 is what the Look LoRA was trained at.", "moss_mood_look_strength",
+         !t.look_on);
+  fileRow("Content LoRA", "content_lora", "moss_mood_content",
+          "The LoRA that carries the Subject tab's picture into the scene.", !t.content_on);
   numRow("Content Strength", "content_strength", 0, 2, 0.05,
-         "How strongly the subject is carried. 1.0 is what the Content LoRA was trained at.", "moss_mood_content_strength");
+         "How strongly the subject is carried. 1.0 is what the Content LoRA was trained at.",
+         "moss_mood_content_strength", !t.content_on);
   numRow("Hold Until", "hold_until", 0.05, 1, 0.05,
          "When the pictures stop steering, as a share of the steps. 1.0 is all the way; lower lets your prompt "
          + "finish the picture freely.", "moss_mood_hold");
@@ -18974,20 +18969,53 @@ function mossMoodTabs(node, body) {
   yRow.append(yl, ys);
   card.appendChild(yRow);
 
-  const ll = document.createElement("div");
-  ll.className = "rn-ws-note";
-  ll.textContent = "Lead: the words put before your prompt. Left as it is, or empty, the role line the LoRAs were "
-                 + "trained with is written for you. Your own words replace it; {images} becomes \"Picture 1, "
-                 + "Picture 2 and Picture 3\", {n} the count.";
-  card.appendChild(ll);
-  const lead = document.createElement("textarea");
-  lead.className = "rn-ws-vsp";
-  lead.style.cssText = "min-height:44px";
-  lead.value = t.lead;
-  lead.placeholder = "The role line, written for you";
-  lead.addEventListener("change", () => { t.lead = lead.value; writeCfg(node); });
-  card.appendChild(lead);
+  // your own words, after the prompt
+  const il = document.createElement("div");
+  il.className = "rn-ws-note";
+  il.textContent = "Custom Instructions: your own words, sent after the prompt.";
+  card.appendChild(il);
+  const ins = document.createElement("textarea");
+  ins.className = "rn-ws-vsp";
+  ins.style.cssText = "min-height:44px";
+  ins.dataset.choice = "moss_mood_instructions";
+  ins.value = t.instructions || "";
+  ins.placeholder = "For example: keep her red scarf, warmer light";
+  ins.addEventListener("change", () => { t.instructions = ins.value; writeCfg(node); render(node); });
+  card.appendChild(ins);
+
+  // what is sent, read only: the role line for the roles that are on, the prompt, the instructions
+  const sub = cfg.tabs.subject;
+  const hasSubj = !!(t.content_on && t.content_lora && sub && sub.on !== false && (sub.images || []).length);
+  const nLook = t.look_on ? Math.min(t.sel.length, MOSS_MOOD_REFS - (hasSubj ? 1 : 0)) : 0;
+  const prow = (cfg.prompts?.rows || [])[cfg.prompts?.active] || (cfg.prompts?.rows || [])[0];
+  const sent = mossCompose(mossRoleLead(hasSubj, nLook), String(prow?.text || "").trim() || "(your prompt)",
+                           t.instructions || "");
+  const sv = document.createElement("div");
+  sv.className = "rn-ws-note";
+  sv.dataset.choice = "moss_mood_sent";
+  sv.style.cssText = "font-style:italic;opacity:.85";
+  sv.textContent = "Sent: " + (sent.length > 220 ? sent.slice(0, 220) + "..." : sent);
+  card.appendChild(sv);
   body.appendChild(card);
+}
+
+// the role line both MOSS LoRAs were trained with (rednode_studio/edit/moss_moodboard_node.py role_lead)
+function mossNames(first, n) {
+  const nums = Array.from({ length: n }, (_, i) => String(first + i));
+  if (n <= 1) return "Picture " + nums[0];
+  return "Pictures " + nums.slice(0, -1).join(", ") + " and " + nums[nums.length - 1];
+}
+function mossRoleLead(hasSubject, nLook) {
+  if (hasSubject && nLook) return `The subject of Picture 1 in the look of ${mossNames(2, nLook)}: `;
+  if (hasSubject) return "The subject of Picture 1: ";
+  if (nLook) return `In the look of ${mossNames(1, nLook)}: `;
+  return "";
+}
+function mossCompose(role, prompt, instructions) {
+  let body = String(prompt || "").trim();
+  const extra = String(instructions || "").trim();
+  if (extra) body = body ? body.replace(/[ .]+$/, "") + ". " + extra : extra;
+  return String(role || "") + body;
 }
 
 // THE PASSES TAB: setup on the left (kind, count, which settings vary per pass, the

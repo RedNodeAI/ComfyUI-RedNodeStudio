@@ -55,16 +55,28 @@ def _split(images):
     return [_cap(images[i:i + 1]) for i in range(images.shape[0])]
 
 
+def compose(role, prompt, instructions=""):
+    """What is sent: the role line, the prompt, then any instructions of your own."""
+    body = str(prompt or "").strip()
+    extra = str(instructions or "").strip()
+    if extra:
+        body = (body.rstrip(" .") + ". " + extra) if body else extra
+    return str(role or "") + body
+
+
 def moss_build(model, clip, vae, prompt, subjects, looks, look_lora=NONE, look_strength=1.0, content_lora=NONE,
-               content_strength=1.0, hold_until=1.0, layout="ai-toolkit", negative="", lead="", who="RedNode MOSS Moodboard"):
+               content_strength=1.0, hold_until=1.0, layout="ai-toolkit", negative="", lead="",
+               who="RedNode MOSS Moodboard", instructions="", use_look=True, use_content=True):
     """The node and the Workspace tab share this. subjects / looks are lists of single pictures; the subject is
-    Picture 1, the looks follow, four in all. Returns (model, positive, negative, text). A model of None skips
-    the LoRAs (the caller has no model to patch)."""
+    Picture 1, the looks follow, four in all. use_look / use_content switch a role off with its pictures still
+    connected. Returns (model, positive, negative, text). A model of None skips the LoRAs (the caller has no
+    model to patch)."""
     from ..workspace.workspace import moss_mood_encode, plain_encode
-    subj = [_cap(s) for s in (subjects or [])][:1]
-    look = [_cap(s) for s in (looks or [])][:MAX_REFS - len(subj)]
+    subj = [_cap(s) for s in (subjects or [])][:1] if use_content else []
+    look = [_cap(s) for s in (looks or [])][:MAX_REFS - len(subj)] if use_look else []
     refs = subj + look
-    text = (lead if str(lead or "").strip() else role_lead(bool(subj), len(look))) + str(prompt or "")
+    role = lead if str(lead or "").strip() else role_lead(bool(subj), len(look))
+    text = compose(role, prompt, instructions)
     neg_text = str(negative or "")
     if not refs:
         print("[%s] no pictures: a plain text encode, no LoRA" % who, flush=True)
@@ -74,7 +86,8 @@ def moss_build(model, clip, vae, prompt, subjects, looks, look_lora=NONE, look_s
     negative_c = moss_mood_encode(clip, vae, neg_text, refs, layout=layout)
     if hold_until < 0.999:
         # the pictures steer the first part of the steps, the plain prompt the rest
-        positive = _ranged(positive, 0.0, hold_until) + _ranged(plain_encode(clip, str(prompt or "")), hold_until, 1.0)
+        positive = (_ranged(positive, 0.0, hold_until)
+                    + _ranged(plain_encode(clip, compose("", prompt, instructions)), hold_until, 1.0))
         negative_c = _ranged(negative_c, 0.0, hold_until) + _ranged(plain_encode(clip, neg_text), hold_until, 1.0)
 
     used = []
@@ -136,11 +149,19 @@ class RedNodeMossMoodboard:
                 "subject": ("IMAGE", {"tooltip": "The subject to carry (one picture). It becomes Picture 1."}),
                 "moodboard": ("IMAGE", {"tooltip": "The look to carry: one picture or a batch. Pictures after the "
                                                    "subject; four pictures in all at most."}),
+                "look": ("BOOLEAN", {"default": True, "label_on": "On", "label_off": "Off",
+                                     "tooltip": "Carry the moodboard's look. Off leaves the moodboard pictures out."}),
+                "content": ("BOOLEAN", {"default": True, "label_on": "On", "label_off": "Off",
+                                        "tooltip": "Carry the subject. Off leaves the subject picture out."}),
+                "instructions": ("STRING", {"multiline": True, "default": "",
+                                            "tooltip": "Words of your own, sent after the prompt: 'keep her red "
+                                                       "scarf', 'warmer light'."}),
                 "negative": ("STRING", {"multiline": True, "default": "",
                                         "tooltip": "Leave empty for the trained negative: an empty prompt with the "
                                                    "same pictures."}),
                 "lead": ("STRING", {"multiline": False, "default": "",
-                                    "tooltip": "Your own role line instead of the built one. Empty uses the built one."}),
+                                    "tooltip": "Advanced: your own role line instead of the built one. Empty uses "
+                                               "the built one."}),
             },
         }
 
@@ -150,9 +171,11 @@ class RedNodeMossMoodboard:
     CATEGORY = "RedNode/MOSS"
 
     def build(self, model, clip, vae, prompt, look_lora, look_strength, content_lora, content_strength,
-              hold_until, layout, subject=None, moodboard=None, negative="", lead=""):
+              hold_until, layout, subject=None, moodboard=None, look=True, content=True, instructions="",
+              negative="", lead=""):
         return moss_build(model, clip, vae, prompt, _split(subject), _split(moodboard), look_lora, look_strength,
-                          content_lora, content_strength, hold_until, layout, negative, lead)
+                          content_lora, content_strength, hold_until, layout, negative, lead,
+                          instructions=instructions, use_look=look, use_content=content)
 
 
 NODE_CLASS_MAPPINGS = {"RedNodeMossMoodboard": RedNodeMossMoodboard}
