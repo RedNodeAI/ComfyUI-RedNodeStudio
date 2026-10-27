@@ -1808,6 +1808,7 @@ export function readCfg(node) {
       if (typeof t.instructions !== "string") t.instructions = "";
       if (!Number.isFinite(+t.content_strength)) t.content_strength = 1;
       if (!Number.isFinite(+t.hold_until)) t.hold_until = 1;
+      if (typeof t.match_ratio !== "boolean") t.match_ratio = false;
       if (!t.styles || typeof t.styles !== "object") t.styles = {};
       for (const [k, d] of Object.entries(MOSS_STYLES)) {
         const s = t.styles[k] && typeof t.styles[k] === "object" ? t.styles[k] : (t.styles[k] = {});
@@ -18864,6 +18865,7 @@ function mossMoodTabs(node, body) {
     `Look: ${t.look_on ? `On at ${Number(t.lora_strength).toFixed(2)}` : "Off"}`,
     `Content: ${t.content_on ? `On at ${Number(t.content_strength).toFixed(2)}` : "Off"}`,
     `Style: ${MOSS_STYLES[mossStyleKey(t)]?.label || "None"}`,
+    ...(t.match_ratio ? ["Ratio: From Picture"] : []),
   ]) {
     const c = document.createElement("span");
     c.className = "rn-ws-chip";
@@ -18966,6 +18968,36 @@ function mossMoodTabs(node, body) {
     quick.appendChild(b);
   }
   card.appendChild(quick);
+
+  // Match Ratio: the canvas takes the first moodboard picture's shape; the Latent tab's size and scale stay yours
+  const mr = document.createElement("div");
+  mr.className = "rn-ws-row";
+  const mb = document.createElement("button");
+  mb.className = "rn-ws-btn" + (t.match_ratio ? " on" : "");
+  mb.style.cssText = "width:auto;padding:4px 12px";
+  mb.textContent = "Match Picture Ratio";
+  mb.dataset.choice = "moss_mood_match_ratio";
+  mb.title = "The canvas takes the shape of the first moodboard picture at the Latent tab's pixel count. The "
+           + "Latent tab's size choice and its scale still set how big it is.";
+  mb.onclick = () => { t.match_ratio = !t.match_ratio; writeCfg(node); render(node); };
+  const ms = document.createElement("span");
+  ms.className = "rn-ws-note";
+  ms.dataset.choice = "moss_mood_match_size";
+  mr.append(mb, ms);
+  card.appendChild(mr);
+  const firstPic = t.images[t.sel[0]];
+  if (t.match_ratio && firstPic) {
+    const lat = cfg.latent || {};
+    const im = new Image();
+    im.onload = () => {
+      const [w, h] = mossRatioCanvas(+lat.w || 1024, +lat.h || 1024, im.naturalWidth, im.naturalHeight);
+      const sc = +lat.scale || 1;
+      ms.textContent = `Canvas ${w} x ${h}` + (sc !== 1 ? `, ${Math.floor(w * sc / 8) * 8} x ${Math.floor(h * sc / 8) * 8} at ${sc}x` : "");
+    };
+    im.src = viewUrl(firstPic);
+  } else if (t.match_ratio) {
+    ms.textContent = "Select a picture above";
+  }
 
   // the dials: the pack's dial row, a drag bar with its value beside it
   const dial = (label, key, lo, hi, step, tip, choice, dim) => {
@@ -19156,6 +19188,12 @@ function mossRoleLead(hasSubject, nLook) {
   if (hasSubject) return "The subject of Picture 1: ";
   if (nLook) return `In the look of ${mossNames(1, nLook)}: `;
   return "";
+}
+// workspace.py ratio_canvas: the canvas reshaped to a picture's ratio at the same pixel count, in steps of 16
+function mossRatioCanvas(w, h, pw, ph) {
+  const area = w * h, ar = pw / Math.max(1, ph);
+  const clamp = (v) => Math.max(256, Math.min(4096, Math.round(v / 16) * 16));
+  return [clamp(Math.sqrt(area * ar)), clamp(Math.sqrt(area / ar))];
 }
 function mossStyleKey(t) {
   return Object.keys(MOSS_STYLES).find((k) => t.styles?.[k]?.on) || "";

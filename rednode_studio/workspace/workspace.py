@@ -506,6 +506,15 @@ MOSS_STYLES = {
     "realism": ("MMH3-RealismSlider-V1.safetensors", "caf4d7f9f03cfe19", 1.5, "A very high resolution colour photograph. Every surface holds fine micro-detail, the tonal range runs from open shadow to held highlight without clipping, geometry is perfectly undistorted, colour is natural and neutral."),
     "anime": ("Flat_Anime_Moss-Image-.safetensors", "82eac0b7b048d7f4", 1.0, "anime style, clean lines, flat colors, sharp details, cel shaded,"),
 }
+def ratio_canvas(w, h, pw, ph):
+    """The canvas w x h reshaped to a picture's pw x ph ratio at the same pixel count, in steps of 16."""
+    area = float(w) * float(h)
+    ar = float(pw) / float(max(1, ph))
+    nw = max(256, min(4096, int(round((area * ar) ** 0.5 / 16.0)) * 16))
+    nh = max(256, min(4096, int(round((area / ar) ** 0.5 / 16.0)) * 16))
+    return nw, nh
+
+
 MOSS_MOOD_STRENGTH = 0.4                          # the field-tested default: the picture remade, not traced
 MOSS_MOOD_LEAD = "In the look of {images}: "       # the role line it was trained with
 # core's edit layouts: which one a LoRA was trained with decides how its references reach the model. Ours and
@@ -1255,6 +1264,8 @@ def parse_config(config_json):
             tabs[name]["instructions"] = str(t.get("instructions") or "")
             # when the pictures stop steering, as a share of the steps (1.0 = all the way)
             tabs[name]["hold_until"] = _f("hold_until", 0.05, 1.0, 1.0)
+            # Match Ratio: the canvas takes the first moodboard picture's shape, the Latent tab keeps its size
+            tabs[name]["match_ratio"] = bool(t.get("match_ratio", False))
             # the style toggles, each with its LoRA, strength and words; the first one on is the one used
             _sty = t.get("styles") if isinstance(t.get("styles"), dict) else {}
             tabs[name]["styles"] = {}
@@ -4296,6 +4307,15 @@ class RedNodeStudioWorkspace:
                       % (lw, lh, _auto_lat[2]), flush=True)
             elif lc["random"]:
                 lw, lh = LATENT_PRESETS[_random.randrange(len(LATENT_PRESETS))]
+            # THE MOSS MOODBOARD'S Match Ratio: the first picture's shape at the canvas's pixel count, on a
+            # MOSS-Image rig only; the scale and passes below still apply
+            _lrigs = cfg["models"]["rigs"]
+            if (moss_refs and _mm.get("match_ratio") and _lrigs
+                    and _lrigs[cfg["models"]["active"]].get("clip_type") == "moss_image"):
+                _bw, _bh = lw, lh
+                lw, lh = ratio_canvas(lw, lh, int(moss_refs[0].shape[2]), int(moss_refs[0].shape[1]))
+                print("[RedNode Workspace] MOSS Moodboard Match Ratio: %d x %d becomes %d x %d, the first "
+                      "picture's shape" % (_bw, _bh, lw, lh), flush=True)
             # the scale slider multiplies the base canvas; 2.0 is four times the pixels
             lw = int(lw * lc["scale"]) // 8 * 8
             lh = int(lh * lc["scale"]) // 8 * 8
