@@ -4350,14 +4350,14 @@ class RedNodeStudioWorkspace:
                 print("[RedNode Workspace] MOSS Moodboard Image To Image: no VAE on the rig or wired, so the "
                       "canvas stays empty", flush=True)
             else:
-                import comfy.utils
+                import comfy.utils as _cutils
                 _src = moss_refs[0][:, :, :, :3]
                 if latent is not None and latent.get("samples") is not None:
                     _ism = latent["samples"]
                     _ih, _iw, _ib = int(_ism.shape[2]) * 8, int(_ism.shape[3]) * 8, int(_ism.shape[0])
                 else:
                     _ih, _iw, _ib = int(_src.shape[1]) // 16 * 16, int(_src.shape[2]) // 16 * 16, 1
-                _ipx = comfy.utils.common_upscale(_src.movedim(-1, 1), _iw, _ih, "lanczos", "center").movedim(1, -1)
+                _ipx = _cutils.common_upscale(_src.movedim(-1, 1), _iw, _ih, "lanczos", "center").movedim(1, -1)
                 _ienc = _iv.encode(_ipx)
                 if _ib > 1:
                     _ienc = _ienc.repeat(_ib, 1, 1, 1)
