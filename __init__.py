@@ -848,6 +848,17 @@ if KREA2_AVAILABLE:
         "Krea2Rebalance": "Krea 2 Conditioning Rebalance",
     })
 
+# MOSS Remake rides core's MOSS-Image edit encoder; a ComfyUI without it gets no node rather than one that fails
+try:
+    from comfy_extras.nodes_moss_image import TextEncodeMOSSImageEdit as _MossEditEnc  # noqa: F401,E402
+    from .rednode_studio.edit.moss_moodboard_node import (  # noqa: E402
+        NODE_CLASS_MAPPINGS as _MOSS_NODES, NODE_DISPLAY_NAME_MAPPINGS as _MOSS_NAMES)
+    NODE_CLASS_MAPPINGS.update(_MOSS_NODES)
+    NODE_DISPLAY_NAME_MAPPINGS.update(_MOSS_NAMES)
+except ImportError as _me:
+    print(f"[RedNode Krea2] This ComfyUI has no MOSS-Image edit encoder ({_me}), so RedNode MOSS Remake is "
+          f"unavailable. Update ComfyUI to get it.", flush=True)
+
 # One-line startup diagnostic (phase E): which guarded patch sets are live.
 if KREA2_AVAILABLE:
     from .rednode_studio.krea2.identity import _PATCH_OK as _ID_PATCH_OK  # noqa: E402

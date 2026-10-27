@@ -445,6 +445,19 @@ Auto prompt reads every picture as Style, Subject or Situation and injects the w
 slot of the prompt frame. Right-click a picture in any
 gallery for the gallery menu.
 
+**MOSS Remake**, the tab under Krea 2 Identity. Picture in, picture out on a MOSS-Image rig: the
+picture's look, pose and scene are carried into a new render by my Look LoRA, `moss_remake_v1`.
+Look Strength is a copy-to-new dial: about 0.3 copies closely, 0.35 to 0.45 remakes the picture in
+a new drawing, 0.65 and up lets the prompt lead, and 1.0 with Hold Until 1.0 lets a place you write
+replace the background. Quick Settings set both dials in one click. The Realism and Anime toggles
+each add a style LoRA and its words. Reference Size is the long side the picture is read at, 1024
+by default. Image To Image starts from picture 1 itself, and Match Picture Ratio shapes the canvas
+like it. Batch folder runs every picture in a folder with Repeats Per Picture, and the Queue keeps
+batches waiting with the settings they were queued with, one going to ComfyUI at a time. Picture 1
+is the lead, shown in gold, and a picture sent from the Shelf becomes the lead. The
+**RedNode MOSS Remake** node is the same thing for a plain graph, and the
+[RedNode MOSS Remake](example_workflows/RedNode_MOSS_Remake.json) workflow is ready to run.
+
 ![The Post tab: saved effects, the chain list on the left, the selected effect's editor on the right](images/post-fx.webp)
 
 **Post.** The grading chain, twenty effects in physical camera order, with random ranges on any
@@ -873,6 +886,7 @@ what they did. Treat them as legacy.
 | Krea 2 Moodboard + Identity Fusion | Both of the above fused into a single encode. |
 | Krea2 Edit Source Chain | Chains extra reference images for multi-reference editing. |
 | Krea 2 Conditioning Rebalance | Per-layer reweighting of the Qwen3-VL conditioning stack. |
+| RedNode MOSS Remake | Picture in, picture out on MOSS-Image. The Look LoRA copies the picture's look, pose and scene; Quick Settings, Realism and Anime styles, Reference Size, image to image, and an optional latent for your own size. Outputs the model, the conditioning pair, the latent and the denoise for a KSampler. Needs a ComfyUI with MOSS-Image. |
 
 ### Prototypes
 

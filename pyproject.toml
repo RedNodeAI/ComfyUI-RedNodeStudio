@@ -1,7 +1,7 @@
 [project]
 name = "rednode-studio"
 description = "A studio rig for ComfyUI: a tabbed workspace panel, painting with auto masks, wireless control panels, LoRA management, grading and prompt tooling, plus Krea 2 moodboard and identity editing."
-version = "1.7.0"
+version = "1.8.0"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { file = "LICENSE" }
@@ -19,6 +19,6 @@ DisplayName = "RedNode Studio"
 Icon = "https://raw.githubusercontent.com/RedNodeAI/ComfyUI-RedNodeStudio/main/icon.png"
 # Krea 2 first shipped in ComfyUI v0.26.0 (commit 2a61015, 2026-06-23), which is what
 # the ten Krea 2 nodes need; the shipped workflows' INT8 Krea 2 file needs v0.27.0
-# (INT8 support, commit 1a510f0). On anything older the other 52 nodes still load and
+# (INT8 support, commit 1a510f0). On anything older the other 54 nodes still load and
 # work with any model, and the pack says so on startup rather than failing to import.
 requires-comfyui = ">=0.27.0"

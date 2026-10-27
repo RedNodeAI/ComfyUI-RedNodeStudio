@@ -4,6 +4,50 @@ New versions go at the top. The release action reads the section matching the
 pyproject version and puts it on the GitHub release, so the bold version line
 format matters: **version** then a date, notes below until the next bold line.
 
+**1.8.0** - 2026-10-27
+
+### Added
+
+- MOSS Remake, picture in, picture out on MOSS-Image. The picture's look, pose and scene are carried
+  into a new render by my Look LoRA, moss_remake_v1. A tab under Krea 2 Identity on the Workspace,
+  and a RedNode MOSS Remake node with the same controls for plain graphs.
+  - Look Strength is a copy-to-new dial. Quick Settings set it with Hold Until in one click: Close
+    Copy, Remake, Prompt Leads, Prompt Pose, New Location, or Custom.
+  - Realism and Anime toggles, each a style LoRA, its strength and words before the prompt. A LoRA
+    is found by name, or by its fingerprint when the file has been renamed or moved.
+  - Reference Size, the long side the picture is read at, scaled up or down, 1024 by default.
+  - Image To Image from picture 1 at its own denoise, 0.8 by default, and Match Picture Ratio to
+    shape the canvas like picture 1. On the node, a wired Empty Latent sets the size and batch.
+  - Ships with the instructions "copy the content and subjects in {images}", so an empty prompt
+    still remakes the picture.
+  - Batch folder with Repeats Per Picture, and a Queue where batches wait with the settings they
+    were queued with and go to ComfyUI one at a time. Reorder, hold or remove them; each folder
+    picture shows how often it has run and its earlier results.
+  - Picture 1 is the lead, shown in gold. The Shelf's Override and Send To reach MOSS Remake, and a
+    sent picture becomes the lead.
+  - A starter workflow, RedNode MOSS Remake, with a Realistic and an Anime branch on one switch and
+    its example picture. It needs nothing beyond ComfyUI and RedNode Studio.
+  - The node needs a ComfyUI with MOSS-Image; on an older one it is left out and the console says so.
+- Models tab: MOSS-Image as a one-click family on Setup, its files found by name.
+- Sampler dials: Skip Layer Guidance as a rig dial; the MOSS-Image family sets it up on its own.
+- LoRA lists: a MOSS-Image filter.
+- Prompts: a Keywords box beside the Plain box. Picked @keywords sit as chips and join the prompt at
+  run time.
+- Prompt Frame: a Random camera height, one of the seven stops per run, named in the notes.
+- Run page: right-click a finished picture for Run Post On This Picture, with the current Post
+  settings even when Post is off.
+- Save panel: Copy Folder copies the save folder as a full path with the drive.
+
+### Fixed
+
+- LoRA lists fill when the workflow loads, without pressing R.
+- Live preview: a model without a tiny preview decoder (MOSS-Image) shows a soft colour wash instead
+  of a field of dots.
+- Batch strips load small thumbnails instead of the full pictures, upright by EXIF.
+- A folder on another drive is refused with a clear message instead of an error.
+- Sampler profiles keep their Skip Layer Guidance settings, and Paint Out carries the rig's shift and
+  Skip Layer Guidance.
+
 **1.7.0** - 2026-10-16
 
 ### Changed

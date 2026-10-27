@@ -16,7 +16,7 @@ single node in ComfyUI, on Krea 2, Qwen Image 2.1, Z-Image, Anima, SDXL, Illustr
 </tr>
 </table>
 
-**64 nodes · No pip dependencies · Every model, every purpose**
+**65 nodes · No pip dependencies · Every model, every purpose**
 
 **Watch the full tutorial:** install, models and every tab you need to make, fix and save a picture.
 

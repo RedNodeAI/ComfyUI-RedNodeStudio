@@ -1,0 +1,2606 @@
+{
+ "id": "4978a02f-4313-44e6-b4a9-455c972428a6",
+ "revision": 0,
+ "last_node_id": 46,
+ "last_link_id": 83,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "LoadImage",
+   "pos": [
+    -1950.8349317324446,
+    -856.8394550134764
+   ],
+   "size": [
+    668.8200247684069,
+    884.2841185267412
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [
+    {
+     "label": "image",
+     "localized_name": "image",
+     "name": "image",
+     "type": "COMBO",
+     "widget": {
+      "name": "image"
+     },
+     "link": null
+    },
+    {
+     "label": "upload",
+     "localized_name": "choose file to upload",
+     "name": "upload",
+     "type": "IMAGEUPLOAD",
+     "widget": {
+      "name": "upload"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "label": "IMAGE",
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      29,
+      58
+     ]
+    },
+    {
+     "label": "MASK",
+     "localized_name": "MASK",
+     "name": "MASK",
+     "type": "MASK",
+     "links": null
+    }
+   ],
+   "title": "Your Picture",
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.42.0",
+    "Node name for S&R": "LoadImage",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "widgets_values": [
+    "Rednode_AnimeMaid.png",
+    "image"
+   ],
+   "widgets_values_named": {
+    "image": "Rednode_AnimeMaid.png",
+    "upload": "image"
+   },
+   "color": "#222",
+   "bgcolor": "#000"
+  },
+  {
+   "id": 6,
+   "type": "KSampler",
+   "pos": [
+    204.34937824055294,
+    -820.9045918281876
+   ],
+   "size": [
+    299.6653680419927,
+    264.87638324737657
+   ],
+   "flags": {},
+   "order": 16,
+   "mode": 0,
+   "inputs": [
+    {
+     "label": "model",
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 30
+    },
+    {
+     "label": "positive",
+     "localized_name": "positive",
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 31
+    },
+    {
+     "label": "negative",
+     "localized_name": "negative",
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 32
+    },
+    {
+     "label": "latent_image",
+     "localized_name": "latent_image",
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 33
+    },
+    {
+     "label": "seed",
+     "localized_name": "seed",
+     "name": "seed",
+     "type": "INT",
+     "widget": {
+      "name": "seed"
+     },
+     "link": null
+    },
+    {
+     "label": "steps",
+     "localized_name": "steps",
+     "name": "steps",
+     "type": "INT",
+     "widget": {
+      "name": "steps"
+     },
+     "link": null
+    },
+    {
+     "label": "cfg",
+     "localized_name": "cfg",
+     "name": "cfg",
+     "type": "FLOAT",
+     "widget": {
+      "name": "cfg"
+     },
+     "link": null
+    },
+    {
+     "label": "sampler_name",
+     "localized_name": "sampler_name",
+     "name": "sampler_name",
+     "type": "COMBO",
+     "widget": {
+      "name": "sampler_name"
+     },
+     "link": null
+    },
+    {
+     "label": "scheduler",
+     "localized_name": "scheduler",
+     "name": "scheduler",
+     "type": "COMBO",
+     "widget": {
+      "name": "scheduler"
+     },
+     "link": null
+    },
+    {
+     "label": "denoise",
+     "localized_name": "denoise",
+     "name": "denoise",
+     "type": "FLOAT",
+     "widget": {
+      "name": "denoise"
+     },
+     "link": 34
+    }
+   ],
+   "outputs": [
+    {
+     "label": "LATENT",
+     "localized_name": "LATENT",
+     "name": "LATENT",
+     "type": "LATENT",
+     "links": [
+      10
+     ]
+    }
+   ],
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.42.0",
+    "Node name for S&R": "KSampler",
+    "ue_properties": {
+     "widget_ue_connectable": {
+      "denoise": true
+     },
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "widgets_values": [
+    682121462628136,
+    "randomize",
+    25,
+    2.5,
+    "er_sde",
+    "simple",
+    1
+   ],
+   "widgets_values_named": {
+    "seed": 682121462628136,
+    "control_after_generate": "randomize",
+    "steps": 25,
+    "cfg": 2.5,
+    "sampler_name": "er_sde",
+    "scheduler": "simple",
+    "denoise": 1
+   },
+   "color": "#222",
+   "bgcolor": "#000"
+  },
+  {
+   "id": 7,
+   "type": "VAEDecode",
+   "pos": [
+    242.2394474110075,
+    -321.0490441221977
+   ],
+   "size": [
+    220,
+    46
+   ],
+   "flags": {},
+   "order": 18,
+   "mode": 0,
+   "inputs": [
+    {
+     "label": "samples",
+     "localized_name": "samples",
+     "name": "samples",
+     "type": "LATENT",
+     "link": 10
+    },
+    {
+     "label": "vae",
+     "localized_name": "vae",
+     "name": "vae",
+     "type": "VAE",
+     "link": 45
+    }
+   ],
+   "outputs": [
+    {
+     "label": "IMAGE",
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      81
+     ]
+    }
+   ],
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.42.0",
+    "Node name for S&R": "VAEDecode",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   }
+  },
+  {
+   "id": 10,
+   "type": "RedNodeLoraStack",
+   "pos": [
+    -2005.1391519244025,
+    110.21032862188694
+   ],
+   "size": [
+    816.1543141406866,
+    602.880056338134
+   ],
+   "flags": {},
+   "order": 11,
+   "mode": 0,
+   "inputs": [
+    {
+     "label": "model",
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 43
+    },
+    {
+     "label": "clip",
+     "localized_name": "clip",
+     "name": "clip",
+     "shape": 7,
+     "type": "CLIP",
+     "link": 44
+    },
+    {
+     "label": "preset",
+     "localized_name": "preset",
+     "name": "preset",
+     "type": "COMBO",
+     "widget": {
+      "name": "preset"
+     },
+     "link": null
+    },
+    {
+     "label": "seed",
+     "localized_name": "seed",
+     "name": "seed",
+     "type": "INT",
+     "widget": {
+      "name": "seed"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "label": "model",
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "links": [
+      26,
+      55
+     ]
+    },
+    {
+     "label": "clip",
+     "localized_name": "clip",
+     "name": "clip",
+     "type": "CLIP",
+     "links": [
+      27,
+      56
+     ]
+    },
+    {
+     "label": "keywords",
+     "localized_name": "keywords",
+     "name": "keywords",
+     "type": "STRING",
+     "links": null
+    },
+    {
+     "label": "applied_loras",
+     "localized_name": "applied_loras",
+     "name": "applied_loras",
+     "type": "STRING",
+     "links": null
+    }
+   ],
+   "properties": {
+    "cnr_id": "rednode-studio",
+    "ver": "1.7.0",
+    "Node name for S&R": "RedNodeLoraStack",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "input_ue_unconnectable": {},
+     "version": "7.8"
+    },
+    "rn_ls_only_on": false
+   },
+   "widgets_values": [
+    "custom (use stack)",
+    "{\"ui\":{\"loaded_from\":\"Moss Loras\"},\"slots\":[{\"type\":\"lora\",\"color\":\"#7f2230\",\"label\":null,\"note\":null,\"label_color\":null,\"civitai\":{\"model_id\":3008688,\"version_id\":3414043,\"hash\":\"29d7b624a374104a79cbe5d3d07127caf6f175e5a530baa095a7bdf6a887ccc8\",\"name\":\"Moss Quality Enhance Textslider\"},\"name\":\"moss_anima_pure_text_slider_rank16.safetensors\",\"enabled\":true,\"strength\":1,\"clip_strength\":null,\"trigger\":\"\",\"random\":false,\"rand_step\":0,\"rand_min\":0,\"rand_max\":2,\"scale_min\":-2,\"scale_max\":2},{\"type\":\"lora\",\"color\":\"#7f2230\",\"label\":null,\"note\":null,\"label_color\":null,\"civitai\":{\"model_id\":3015391,\"version_id\":3422843,\"hash\":\"e53282721e0217804a16be0f3d761138509d0a73614bf907745a8fd23cd35e00\",\"name\":\"[Moss] Mystic XXX\"},\"name\":\"MysticXXX-Moss-V1.safetensors\",\"enabled\":true,\"strength\":1,\"clip_strength\":null,\"trigger\":\"\",\"random\":false,\"rand_step\":0,\"rand_min\":0,\"rand_max\":2,\"scale_min\":-2,\"scale_max\":2}]}",
+    688141027180899,
+    "randomize",
+    "{\"ui\":{\"loaded_from\":\"Moss Loras\"},\"slots\":[{\"type\":\"lora\",\"color\":\"#7f2230\",\"label\":null,\"note\":null,\"label_color\":null,\"civitai\":{\"model_id\":3008688,\"version_id\":3414043,\"hash\":\"29d7b624a374104a79cbe5d3d07127caf6f175e5a530baa095a7bdf6a887ccc8\",\"name\":\"Moss Quality Enhance Textslider\"},\"name\":\"moss_anima_pure_text_slider_rank16.safetensors\",\"enabled\":true,\"strength\":1,\"clip_strength\":null,\"trigger\":\"\",\"random\":false,\"rand_step\":0,\"rand_min\":0,\"rand_max\":2,\"scale_min\":-2,\"scale_max\":2},{\"type\":\"lora\",\"color\":\"#7f2230\",\"label\":null,\"note\":null,\"label_color\":null,\"civitai\":{\"model_id\":3015391,\"version_id\":3422843,\"hash\":\"e53282721e0217804a16be0f3d761138509d0a73614bf907745a8fd23cd35e00\",\"name\":\"[Moss] Mystic XXX\"},\"name\":\"MysticXXX-Moss-V1.safetensors\",\"enabled\":true,\"strength\":1,\"clip_strength\":null,\"trigger\":\"\",\"random\":false,\"rand_step\":0,\"rand_min\":0,\"rand_max\":2,\"scale_min\":-2,\"scale_max\":2}]}"
+   ],
+   "widgets_values_named": {
+    "preset": "custom (use stack)",
+    "rednode_lora_ui": "{\"ui\":{\"loaded_from\":\"Moss Loras\"},\"slots\":[{\"type\":\"lora\",\"color\":\"#7f2230\",\"label\":null,\"note\":null,\"label_color\":null,\"civitai\":{\"model_id\":3008688,\"version_id\":3414043,\"hash\":\"29d7b624a374104a79cbe5d3d07127caf6f175e5a530baa095a7bdf6a887ccc8\",\"name\":\"Moss Quality Enhance Textslider\"},\"name\":\"moss_anima_pure_text_slider_rank16.safetensors\",\"enabled\":true,\"strength\":1,\"clip_strength\":null,\"trigger\":\"\",\"random\":false,\"rand_step\":0,\"rand_min\":0,\"rand_max\":2,\"scale_min\":-2,\"scale_max\":2},{\"type\":\"lora\",\"color\":\"#7f2230\",\"label\":null,\"note\":null,\"label_color\":null,\"civitai\":{\"model_id\":3015391,\"version_id\":3422843,\"hash\":\"e53282721e0217804a16be0f3d761138509d0a73614bf907745a8fd23cd35e00\",\"name\":\"[Moss] Mystic XXX\"},\"name\":\"MysticXXX-Moss-V1.safetensors\",\"enabled\":true,\"strength\":1,\"clip_strength\":null,\"trigger\":\"\",\"random\":false,\"rand_step\":0,\"rand_min\":0,\"rand_max\":2,\"scale_min\":-2,\"scale_max\":2}]}",
+    "seed": 688141027180899,
+    "control_after_generate": "randomize",
+    "stack_json": "{\"ui\":{\"loaded_from\":\"Moss Loras\"},\"slots\":[{\"type\":\"lora\",\"color\":\"#7f2230\",\"label\":null,\"note\":null,\"label_color\":null,\"civitai\":{\"model_id\":3008688,\"version_id\":3414043,\"hash\":\"29d7b624a374104a79cbe5d3d07127caf6f175e5a530baa095a7bdf6a887ccc8\",\"name\":\"Moss Quality Enhance Textslider\"},\"name\":\"moss_anima_pure_text_slider_rank16.safetensors\",\"enabled\":true,\"strength\":1,\"clip_strength\":null,\"trigger\":\"\",\"random\":false,\"rand_step\":0,\"rand_min\":0,\"rand_max\":2,\"scale_min\":-2,\"scale_max\":2},{\"type\":\"lora\",\"color\":\"#7f2230\",\"label\":null,\"note\":null,\"label_color\":null,\"civitai\":{\"model_id\":3015391,\"version_id\":3422843,\"hash\":\"e53282721e0217804a16be0f3d761138509d0a73614bf907745a8fd23cd35e00\",\"name\":\"[Moss] Mystic XXX\"},\"name\":\"MysticXXX-Moss-V1.safetensors\",\"enabled\":true,\"strength\":1,\"clip_strength\":null,\"trigger\":\"\",\"random\":false,\"rand_step\":0,\"rand_min\":0,\"rand_max\":2,\"scale_min\":-2,\"scale_max\":2}]}"
+   },
+   "color": "#222",
+   "bgcolor": "#000"
+  },
+  {
+   "id": 12,
+   "type": "RedNodeMossRemake",
+   "pos": [
+    -221.362089877372,
+    -832.9832143908534
+   ],
+   "size": [
+    384.7697513450844,
+    928.3842740795901
+   ],
+   "flags": {},
+   "order": 14,
+   "mode": 0,
+   "inputs": [
+    {
+     "label": "model",
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 26
+    },
+    {
+     "label": "clip",
+     "localized_name": "clip",
+     "name": "clip",
+     "type": "CLIP",
+     "link": 27
+    },
+    {
+     "label": "vae",
+     "localized_name": "vae",
+     "name": "vae",
+     "type": "VAE",
+     "link": 46
+    },
+    {
+     "label": "moodboard",
+     "localized_name": "moodboard",
+     "name": "moodboard",
+     "type": "IMAGE",
+     "link": 29
+    },
+    {
+     "label": "latent",
+     "localized_name": "latent",
+     "name": "latent",
+     "shape": 7,
+     "type": "LATENT",
+     "link": 77
+    },
+    {
+     "label": "prompt",
+     "localized_name": "prompt",
+     "name": "prompt",
+     "type": "STRING",
+     "widget": {
+      "name": "prompt"
+     },
+     "link": 69
+    },
+    {
+     "label": "quick",
+     "localized_name": "quick",
+     "name": "quick",
+     "type": "COMBO",
+     "widget": {
+      "name": "quick"
+     },
+     "link": null
+    },
+    {
+     "label": "look_lora",
+     "localized_name": "look_lora",
+     "name": "look_lora",
+     "type": "COMBO",
+     "widget": {
+      "name": "look_lora"
+     },
+     "link": null
+    },
+    {
+     "label": "look_strength",
+     "localized_name": "look_strength",
+     "name": "look_strength",
+     "type": "FLOAT",
+     "widget": {
+      "name": "look_strength"
+     },
+     "link": null
+    },
+    {
+     "label": "hold_until",
+     "localized_name": "hold_until",
+     "name": "hold_until",
+     "type": "FLOAT",
+     "widget": {
+      "name": "hold_until"
+     },
+     "link": null
+    },
+    {
+     "label": "style",
+     "localized_name": "style",
+     "name": "style",
+     "type": "COMBO",
+     "widget": {
+      "name": "style"
+     },
+     "link": null
+    },
+    {
+     "label": "style_lora",
+     "localized_name": "style_lora",
+     "name": "style_lora",
+     "type": "COMBO",
+     "widget": {
+      "name": "style_lora"
+     },
+     "link": null
+    },
+    {
+     "label": "style_strength",
+     "localized_name": "style_strength",
+     "name": "style_strength",
+     "type": "FLOAT",
+     "widget": {
+      "name": "style_strength"
+     },
+     "link": null
+    },
+    {
+     "label": "reference_size",
+     "localized_name": "reference_size",
+     "name": "reference_size",
+     "type": "INT",
+     "widget": {
+      "name": "reference_size"
+     },
+     "link": null
+    },
+    {
+     "label": "megapixels",
+     "localized_name": "megapixels",
+     "name": "megapixels",
+     "type": "FLOAT",
+     "widget": {
+      "name": "megapixels"
+     },
+     "link": null
+    },
+    {
+     "label": "image_to_image",
+     "localized_name": "image_to_image",
+     "name": "image_to_image",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "image_to_image"
+     },
+     "link": null
+    },
+    {
+     "label": "denoise",
+     "localized_name": "denoise",
+     "name": "denoise",
+     "type": "FLOAT",
+     "widget": {
+      "name": "denoise"
+     },
+     "link": null
+    },
+    {
+     "label": "layout",
+     "localized_name": "layout",
+     "name": "layout",
+     "type": "COMBO",
+     "widget": {
+      "name": "layout"
+     },
+     "link": null
+    },
+    {
+     "label": "instructions",
+     "localized_name": "instructions",
+     "name": "instructions",
+     "shape": 7,
+     "type": "STRING",
+     "widget": {
+      "name": "instructions"
+     },
+     "link": null
+    },
+    {
+     "label": "style_words",
+     "localized_name": "style_words",
+     "name": "style_words",
+     "shape": 7,
+     "type": "STRING",
+     "widget": {
+      "name": "style_words"
+     },
+     "link": null
+    },
+    {
+     "label": "negative",
+     "localized_name": "negative",
+     "name": "negative",
+     "shape": 7,
+     "type": "STRING",
+     "widget": {
+      "name": "negative"
+     },
+     "link": null
+    },
+    {
+     "label": "lead",
+     "localized_name": "lead",
+     "name": "lead",
+     "shape": 7,
+     "type": "STRING",
+     "widget": {
+      "name": "lead"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "label": "model",
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "links": [
+      30
+     ]
+    },
+    {
+     "label": "positive",
+     "localized_name": "positive",
+     "name": "positive",
+     "type": "CONDITIONING",
+     "links": [
+      31
+     ]
+    },
+    {
+     "label": "negative",
+     "localized_name": "negative",
+     "name": "negative",
+     "type": "CONDITIONING",
+     "links": [
+      32
+     ]
+    },
+    {
+     "label": "latent",
+     "localized_name": "latent",
+     "name": "latent",
+     "type": "LATENT",
+     "links": [
+      33
+     ]
+    },
+    {
+     "label": "denoise",
+     "localized_name": "denoise",
+     "name": "denoise",
+     "type": "FLOAT",
+     "links": [
+      34
+     ]
+    },
+    {
+     "label": "prompt",
+     "localized_name": "prompt",
+     "name": "prompt",
+     "type": "STRING",
+     "links": null
+    }
+   ],
+   "properties": {
+    "cnr_id": "rednode-studio",
+    "ver": "1.7.0",
+    "Node name for S&R": "RedNodeMossRemake",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "widgets_values": [
+    "",
+    "Custom",
+    "moss_remake_v1.safetensors",
+    0.4,
+    1,
+    "Realism",
+    "PornMaster_Moss_Realism_slider_V1.safetensors",
+    2,
+    1024,
+    1,
+    false,
+    0.85,
+    "ai-toolkit",
+    "copy the content and subjects in {images}",
+    "",
+    "worst quality, bad anatomy, watermark, jpeg artifact, extra fingers, bad hands, fused limbs, blurry, lowres, cropped",
+    ""
+   ],
+   "widgets_values_named": {
+    "prompt": "",
+    "quick": "Custom",
+    "look_lora": "moss_remake_v1.safetensors",
+    "look_strength": 0.4,
+    "hold_until": 1,
+    "style": "Realism",
+    "style_lora": "PornMaster_Moss_Realism_slider_V1.safetensors",
+    "style_strength": 2,
+    "reference_size": 1024,
+    "megapixels": 1,
+    "image_to_image": false,
+    "denoise": 0.85,
+    "layout": "ai-toolkit",
+    "instructions": "copy the content and subjects in {images}",
+    "style_words": "",
+    "negative": "worst quality, bad anatomy, watermark, jpeg artifact, extra fingers, bad hands, fused limbs, blurry, lowres, cropped",
+    "lead": ""
+   },
+   "color": "#222",
+   "bgcolor": "#000"
+  },
+  {
+   "id": 13,
+   "type": "RedNodeSave",
+   "pos": [
+    1419.4710694668129,
+    -510.9938207326225
+   ],
+   "size": [
+    907.7067171238346,
+    1050.1107894556587
+   ],
+   "flags": {},
+   "order": 21,
+   "mode": 0,
+   "inputs": [
+    {
+     "label": "images",
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 54
+    },
+    {
+     "label": "seed",
+     "localized_name": "seed",
+     "name": "seed",
+     "shape": 7,
+     "type": "INT",
+     "link": null
+    },
+    {
+     "label": "config",
+     "localized_name": "config",
+     "name": "config",
+     "type": "STRING",
+     "widget": {
+      "name": "config"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "label": "image",
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "links": null
+    }
+   ],
+   "properties": {
+    "cnr_id": "rednode-studio",
+    "ver": "1.7.0",
+    "Node name for S&R": "RedNodeSave",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "input_ue_unconnectable": {},
+     "version": "7.8"
+    },
+    "rn_sound": "run"
+   },
+   "widgets_values": [
+    "{\"stage_raw\":false,\"stage_prepost\":false,\"auto_name\":false,\"split_at\":\"before\",\"root\":\"\",\"subfolder\":\"\",\"name\":\"%date%_%time%\",\"numbering\":\"counter\",\"pad\":4,\"split_drafts\":false,\"keep\":false,\"write_text\":false,\"write_json\":false,\"embed_png\":true,\"prompts_folder\":\"\",\"format\":\"png\",\"quality\":90,\"compress\":5,\"civitai\":true}",
+    ""
+   ],
+   "widgets_values_named": {
+    "config": "{\"stage_raw\":false,\"stage_prepost\":false,\"auto_name\":false,\"split_at\":\"before\",\"root\":\"\",\"subfolder\":\"\",\"name\":\"%date%_%time%\",\"numbering\":\"counter\",\"pad\":4,\"split_drafts\":false,\"keep\":false,\"write_text\":false,\"write_json\":false,\"embed_png\":true,\"prompts_folder\":\"\",\"format\":\"png\",\"quality\":90,\"compress\":5,\"civitai\":true}",
+    "rednode_save_ui": ""
+   }
+  },
+  {
+   "id": 16,
+   "type": "RedNodeImageReview",
+   "pos": [
+    635.1037243831486,
+    -469.9279417514211
+   ],
+   "size": [
+    767.7777404785097,
+    891.8055648803642
+   ],
+   "flags": {},
+   "order": 20,
+   "mode": 0,
+   "inputs": [
+    {
+     "label": "images",
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 83
+    }
+   ],
+   "outputs": [
+    {
+     "label": "images",
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "links": [
+      54
+     ]
+    }
+   ],
+   "properties": {
+    "cnr_id": "rednode-studio",
+    "ver": "1.7.0",
+    "Node name for S&R": "RedNodeImageReview",
+    "rn_review": [],
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "input_ue_unconnectable": {},
+     "version": "7.8"
+    }
+   },
+   "widgets_values": [
+    ""
+   ],
+   "widgets_values_named": {
+    "rednode_review_ui": ""
+   }
+  },
+  {
+   "id": 18,
+   "type": "UNETLoader",
+   "pos": [
+    -2471.018400010817,
+    -859.7509037565319
+   ],
+   "size": [
+    402.78950184579685,
+    96.66066340446878
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [
+    {
+     "label": "unet_name",
+     "localized_name": "unet_name",
+     "name": "unet_name",
+     "type": "COMBO",
+     "widget": {
+      "name": "unet_name"
+     },
+     "link": null
+    },
+    {
+     "label": "weight_dtype",
+     "localized_name": "weight_dtype",
+     "name": "weight_dtype",
+     "type": "COMBO",
+     "widget": {
+      "name": "weight_dtype"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "label": "MODEL",
+     "localized_name": "MODEL",
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      43
+     ]
+    }
+   ],
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.42.0",
+    "Node name for S&R": "UNETLoader",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "widgets_values": [
+    "artiusMoss_v10_3309287.safetensors",
+    "default"
+   ],
+   "widgets_values_named": {
+    "unet_name": "artiusMoss_v10_3309287.safetensors",
+    "weight_dtype": "default"
+   }
+  },
+  {
+   "id": 19,
+   "type": "CLIPLoader",
+   "pos": [
+    -2437.768147019012,
+    -713.2115338871772
+   ],
+   "size": [
+    366.56909922943623,
+    106
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "label": "clip_name",
+     "localized_name": "clip_name",
+     "name": "clip_name",
+     "type": "COMBO",
+     "widget": {
+      "name": "clip_name"
+     },
+     "link": null
+    },
+    {
+     "label": "type",
+     "localized_name": "type",
+     "name": "type",
+     "type": "COMBO",
+     "widget": {
+      "name": "type"
+     },
+     "link": null
+    },
+    {
+     "label": "device",
+     "localized_name": "device",
+     "name": "device",
+     "shape": 7,
+     "type": "COMBO",
+     "widget": {
+      "name": "device"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "label": "CLIP",
+     "localized_name": "CLIP",
+     "name": "CLIP",
+     "type": "CLIP",
+     "links": [
+      44
+     ]
+    }
+   ],
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.42.0",
+    "Node name for S&R": "CLIPLoader",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "widgets_values": [
+    "Heretic-Qwen3.5-9B-int8-convrot-Comfy.safetensors",
+    "moss_image",
+    "default"
+   ],
+   "widgets_values_named": {
+    "clip_name": "Heretic-Qwen3.5-9B-int8-convrot-Comfy.safetensors",
+    "type": "moss_image",
+    "device": "default"
+   }
+  },
+  {
+   "id": 20,
+   "type": "VAELoader",
+   "pos": [
+    -2423.2304999109124,
+    -549.2532323570965
+   ],
+   "size": [
+    320,
+    58
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "label": "vae_name",
+     "localized_name": "vae_name",
+     "name": "vae_name",
+     "type": "COMBO",
+     "widget": {
+      "name": "vae_name"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "label": "VAE",
+     "localized_name": "VAE",
+     "name": "VAE",
+     "type": "VAE",
+     "links": [
+      45,
+      46,
+      49,
+      57
+     ]
+    }
+   ],
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.42.0",
+    "Node name for S&R": "VAELoader",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "widgets_values": [
+    "flux2-vae.safetensors"
+   ],
+   "widgets_values_named": {
+    "vae_name": "flux2-vae.safetensors"
+   }
+  },
+  {
+   "id": 22,
+   "type": "RedNodePromptBox",
+   "pos": [
+    -1144.3371837909565,
+    116.26065622025726
+   ],
+   "size": [
+    760.6143362502321,
+    598.0293769521136
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [
+    {
+     "label": "text",
+     "localized_name": "text",
+     "name": "text",
+     "type": "STRING",
+     "widget": {
+      "name": "text"
+     },
+     "link": null
+    },
+    {
+     "label": "seed",
+     "localized_name": "seed",
+     "name": "seed",
+     "type": "INT",
+     "widget": {
+      "name": "seed"
+     },
+     "link": null
+    },
+    {
+     "label": "resolve_wildcards",
+     "localized_name": "resolve_wildcards",
+     "name": "resolve_wildcards",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "resolve_wildcards"
+     },
+     "link": null
+    },
+    {
+     "label": "font_size",
+     "localized_name": "font_size",
+     "name": "font_size",
+     "type": "INT",
+     "widget": {
+      "name": "font_size"
+     },
+     "link": null
+    },
+    {
+     "label": "text_color",
+     "localized_name": "text_color",
+     "name": "text_color",
+     "type": "COMBO",
+     "widget": {
+      "name": "text_color"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "label": "prompt",
+     "localized_name": "prompt",
+     "name": "prompt",
+     "type": "STRING",
+     "links": [
+      66
+     ]
+    }
+   ],
+   "properties": {
+    "cnr_id": "rednode-studio",
+    "ver": "1.7.0",
+    "Node name for S&R": "RedNodePromptBox",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "input_ue_unconnectable": {},
+     "version": "7.8"
+    },
+    "rn_tools_hidden": true
+   },
+   "widgets_values": [
+    "girl with red hair",
+    79823721114590,
+    "randomize",
+    true,
+    16,
+    "default"
+   ],
+   "widgets_values_named": {
+    "text": "girl with red hair",
+    "seed": 79823721114590,
+    "control_after_generate": "randomize",
+    "resolve_wildcards": true,
+    "font_size": 16,
+    "text_color": "default"
+   },
+   "color": "#222",
+   "bgcolor": "#000"
+  },
+  {
+   "id": 23,
+   "type": "RedNodeMossRemake",
+   "pos": [
+    -240.61257639692502,
+    232.3121465859532
+   ],
+   "size": [
+    384.7697513450844,
+    928.3842740795901
+   ],
+   "flags": {},
+   "order": 13,
+   "mode": 0,
+   "inputs": [
+    {
+     "label": "model",
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 55
+    },
+    {
+     "label": "clip",
+     "localized_name": "clip",
+     "name": "clip",
+     "type": "CLIP",
+     "link": 56
+    },
+    {
+     "label": "vae",
+     "localized_name": "vae",
+     "name": "vae",
+     "type": "VAE",
+     "link": 57
+    },
+    {
+     "label": "moodboard",
+     "localized_name": "moodboard",
+     "name": "moodboard",
+     "type": "IMAGE",
+     "link": 58
+    },
+    {
+     "label": "latent",
+     "localized_name": "latent",
+     "name": "latent",
+     "shape": 7,
+     "type": "LATENT",
+     "link": 78
+    },
+    {
+     "label": "prompt",
+     "localized_name": "prompt",
+     "name": "prompt",
+     "type": "STRING",
+     "widget": {
+      "name": "prompt"
+     },
+     "link": 67
+    },
+    {
+     "label": "quick",
+     "localized_name": "quick",
+     "name": "quick",
+     "type": "COMBO",
+     "widget": {
+      "name": "quick"
+     },
+     "link": null
+    },
+    {
+     "label": "look_lora",
+     "localized_name": "look_lora",
+     "name": "look_lora",
+     "type": "COMBO",
+     "widget": {
+      "name": "look_lora"
+     },
+     "link": null
+    },
+    {
+     "label": "look_strength",
+     "localized_name": "look_strength",
+     "name": "look_strength",
+     "type": "FLOAT",
+     "widget": {
+      "name": "look_strength"
+     },
+     "link": null
+    },
+    {
+     "label": "hold_until",
+     "localized_name": "hold_until",
+     "name": "hold_until",
+     "type": "FLOAT",
+     "widget": {
+      "name": "hold_until"
+     },
+     "link": null
+    },
+    {
+     "label": "style",
+     "localized_name": "style",
+     "name": "style",
+     "type": "COMBO",
+     "widget": {
+      "name": "style"
+     },
+     "link": null
+    },
+    {
+     "label": "style_lora",
+     "localized_name": "style_lora",
+     "name": "style_lora",
+     "type": "COMBO",
+     "widget": {
+      "name": "style_lora"
+     },
+     "link": null
+    },
+    {
+     "label": "style_strength",
+     "localized_name": "style_strength",
+     "name": "style_strength",
+     "type": "FLOAT",
+     "widget": {
+      "name": "style_strength"
+     },
+     "link": null
+    },
+    {
+     "label": "reference_size",
+     "localized_name": "reference_size",
+     "name": "reference_size",
+     "type": "INT",
+     "widget": {
+      "name": "reference_size"
+     },
+     "link": null
+    },
+    {
+     "label": "megapixels",
+     "localized_name": "megapixels",
+     "name": "megapixels",
+     "type": "FLOAT",
+     "widget": {
+      "name": "megapixels"
+     },
+     "link": null
+    },
+    {
+     "label": "image_to_image",
+     "localized_name": "image_to_image",
+     "name": "image_to_image",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "image_to_image"
+     },
+     "link": null
+    },
+    {
+     "label": "denoise",
+     "localized_name": "denoise",
+     "name": "denoise",
+     "type": "FLOAT",
+     "widget": {
+      "name": "denoise"
+     },
+     "link": null
+    },
+    {
+     "label": "layout",
+     "localized_name": "layout",
+     "name": "layout",
+     "type": "COMBO",
+     "widget": {
+      "name": "layout"
+     },
+     "link": null
+    },
+    {
+     "label": "instructions",
+     "localized_name": "instructions",
+     "name": "instructions",
+     "shape": 7,
+     "type": "STRING",
+     "widget": {
+      "name": "instructions"
+     },
+     "link": null
+    },
+    {
+     "label": "style_words",
+     "localized_name": "style_words",
+     "name": "style_words",
+     "shape": 7,
+     "type": "STRING",
+     "widget": {
+      "name": "style_words"
+     },
+     "link": null
+    },
+    {
+     "label": "negative",
+     "localized_name": "negative",
+     "name": "negative",
+     "shape": 7,
+     "type": "STRING",
+     "widget": {
+      "name": "negative"
+     },
+     "link": null
+    },
+    {
+     "label": "lead",
+     "localized_name": "lead",
+     "name": "lead",
+     "shape": 7,
+     "type": "STRING",
+     "widget": {
+      "name": "lead"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "label": "model",
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "links": [
+      59
+     ]
+    },
+    {
+     "label": "positive",
+     "localized_name": "positive",
+     "name": "positive",
+     "type": "CONDITIONING",
+     "links": [
+      60
+     ]
+    },
+    {
+     "label": "negative",
+     "localized_name": "negative",
+     "name": "negative",
+     "type": "CONDITIONING",
+     "links": [
+      61
+     ]
+    },
+    {
+     "label": "latent",
+     "localized_name": "latent",
+     "name": "latent",
+     "type": "LATENT",
+     "links": [
+      63
+     ]
+    },
+    {
+     "label": "denoise",
+     "localized_name": "denoise",
+     "name": "denoise",
+     "type": "FLOAT",
+     "links": [
+      62
+     ]
+    },
+    {
+     "label": "prompt",
+     "localized_name": "prompt",
+     "name": "prompt",
+     "type": "STRING",
+     "links": []
+    }
+   ],
+   "properties": {
+    "cnr_id": "rednode-studio",
+    "ver": "1.7.0",
+    "Node name for S&R": "RedNodeMossRemake",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "widgets_values": [
+    "",
+    "Custom",
+    "moss_remake_v1.safetensors",
+    0.4,
+    1,
+    "Anime",
+    "MeIoN_MOSS.safetensors",
+    1,
+    1024,
+    1,
+    false,
+    0.85,
+    "ai-toolkit",
+    "copy the content and subjects in {images}",
+    "",
+    "worst quality, bad anatomy, watermark, jpeg artifact, extra fingers, bad hands, fused limbs, blurry, lowres, cropped, realistic style, photo",
+    ""
+   ],
+   "widgets_values_named": {
+    "prompt": "",
+    "quick": "Custom",
+    "look_lora": "moss_remake_v1.safetensors",
+    "look_strength": 0.4,
+    "hold_until": 1,
+    "style": "Anime",
+    "style_lora": "MeIoN_MOSS.safetensors",
+    "style_strength": 1,
+    "reference_size": 1024,
+    "megapixels": 1,
+    "image_to_image": false,
+    "denoise": 0.85,
+    "layout": "ai-toolkit",
+    "instructions": "copy the content and subjects in {images}",
+    "style_words": "",
+    "negative": "worst quality, bad anatomy, watermark, jpeg artifact, extra fingers, bad hands, fused limbs, blurry, lowres, cropped, realistic style, photo",
+    "lead": ""
+   },
+   "color": "#222",
+   "bgcolor": "#000"
+  },
+  {
+   "id": 24,
+   "type": "KSampler",
+   "pos": [
+    203.6621629834288,
+    250.54098447094032
+   ],
+   "size": [
+    320,
+    300
+   ],
+   "flags": {},
+   "order": 15,
+   "mode": 0,
+   "inputs": [
+    {
+     "label": "model",
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 59
+    },
+    {
+     "label": "positive",
+     "localized_name": "positive",
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 60
+    },
+    {
+     "label": "negative",
+     "localized_name": "negative",
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 61
+    },
+    {
+     "label": "latent_image",
+     "localized_name": "latent_image",
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 63
+    },
+    {
+     "label": "seed",
+     "localized_name": "seed",
+     "name": "seed",
+     "type": "INT",
+     "widget": {
+      "name": "seed"
+     },
+     "link": null
+    },
+    {
+     "label": "steps",
+     "localized_name": "steps",
+     "name": "steps",
+     "type": "INT",
+     "widget": {
+      "name": "steps"
+     },
+     "link": null
+    },
+    {
+     "label": "cfg",
+     "localized_name": "cfg",
+     "name": "cfg",
+     "type": "FLOAT",
+     "widget": {
+      "name": "cfg"
+     },
+     "link": null
+    },
+    {
+     "label": "sampler_name",
+     "localized_name": "sampler_name",
+     "name": "sampler_name",
+     "type": "COMBO",
+     "widget": {
+      "name": "sampler_name"
+     },
+     "link": null
+    },
+    {
+     "label": "scheduler",
+     "localized_name": "scheduler",
+     "name": "scheduler",
+     "type": "COMBO",
+     "widget": {
+      "name": "scheduler"
+     },
+     "link": null
+    },
+    {
+     "label": "denoise",
+     "localized_name": "denoise",
+     "name": "denoise",
+     "type": "FLOAT",
+     "widget": {
+      "name": "denoise"
+     },
+     "link": 62
+    }
+   ],
+   "outputs": [
+    {
+     "label": "LATENT",
+     "localized_name": "LATENT",
+     "name": "LATENT",
+     "type": "LATENT",
+     "links": [
+      64
+     ]
+    }
+   ],
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.42.0",
+    "Node name for S&R": "KSampler",
+    "ue_properties": {
+     "widget_ue_connectable": {
+      "denoise": true
+     },
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "widgets_values": [
+    166285523550883,
+    "randomize",
+    25,
+    2.5,
+    "er_sde",
+    "simple",
+    1
+   ],
+   "widgets_values_named": {
+    "seed": 166285523550883,
+    "control_after_generate": "randomize",
+    "steps": 25,
+    "cfg": 2.5,
+    "sampler_name": "er_sde",
+    "scheduler": "simple",
+    "denoise": 1
+   }
+  },
+  {
+   "id": 25,
+   "type": "VAEDecode",
+   "pos": [
+    227.07934990734543,
+    623.4428698525483
+   ],
+   "size": [
+    220,
+    46
+   ],
+   "flags": {},
+   "order": 17,
+   "mode": 0,
+   "inputs": [
+    {
+     "label": "samples",
+     "localized_name": "samples",
+     "name": "samples",
+     "type": "LATENT",
+     "link": 64
+    },
+    {
+     "label": "vae",
+     "localized_name": "vae",
+     "name": "vae",
+     "type": "VAE",
+     "link": 49
+    }
+   ],
+   "outputs": [
+    {
+     "label": "IMAGE",
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      82
+     ]
+    }
+   ],
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.42.0",
+    "Node name for S&R": "VAEDecode",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.8",
+     "input_ue_unconnectable": {}
+    }
+   }
+  },
+  {
+   "id": 27,
+   "type": "RedNodeTextCombine",
+   "pos": [
+    -897.0290159715167,
+    -0.49715389974503976
+   ],
+   "size": [
+    393.2690681898898,
+    54
+   ],
+   "flags": {
+    "collapsed": true
+   },
+   "order": 12,
+   "mode": 0,
+   "inputs": [
+    {
+     "label": "RedNode Lora Keywords prompt",
+     "localized_name": "part_1",
+     "name": "part_1",
+     "shape": 7,
+     "type": "STRING",
+     "link": 68
+    },
+    {
+     "label": "RedNode Prompt Box",
+     "localized_name": "part_2",
+     "name": "part_2",
+     "shape": 7,
+     "type": "STRING",
+     "link": 66
+    },
+    {
+     "label": "separator",
+     "localized_name": "separator",
+     "name": "separator",
+     "type": "STRING",
+     "widget": {
+      "name": "separator"
+     },
+     "link": null
+    },
+    {
+     "label": "channel",
+     "localized_name": "channel",
+     "name": "channel",
+     "type": "STRING",
+     "widget": {
+      "name": "channel"
+     },
+     "link": null
+    },
+    {
+     "label": "channel_out",
+     "localized_name": "channel_out",
+     "name": "channel_out",
+     "type": "STRING",
+     "widget": {
+      "name": "channel_out"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "label": "text",
+     "localized_name": "text",
+     "name": "text",
+     "type": "STRING",
+     "links": [
+      67,
+      69
+     ]
+    }
+   ],
+   "properties": {
+    "cnr_id": "rednode-studio",
+    "ver": "1.7.0",
+    "Node name for S&R": "RedNodeTextCombine",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "input_ue_unconnectable": {},
+     "version": "7.8"
+    }
+   },
+   "widgets_values": [
+    ", ",
+    "",
+    "{\"channel\":\"\",\"channel_out\":\"\",\"parts\":[{\"kind\":\"slot\",\"name\":\"RedNode Lora Keywords prompt\",\"on\":true,\"auto\":\"RedNode Lora Keywords prompt\"},{\"kind\":\"slot\",\"name\":\"RedNode Prompt Box\",\"on\":true,\"auto\":\"RedNode Prompt Box\"}]}",
+    "",
+    ""
+   ],
+   "widgets_values_named": {
+    "separator": ", ",
+    "channel": "",
+    "config": "{\"channel\":\"\",\"channel_out\":\"\",\"parts\":[{\"kind\":\"slot\",\"name\":\"RedNode Lora Keywords prompt\",\"on\":true,\"auto\":\"RedNode Lora Keywords prompt\"},{\"kind\":\"slot\",\"name\":\"RedNode Prompt Box\",\"on\":true,\"auto\":\"RedNode Prompt Box\"}]}",
+    "channel_out": "",
+    "rednode_combine_ui": ""
+   }
+  },
+  {
+   "id": 28,
+   "type": "RedNodePromptBox",
+   "pos": [
+    -943.3282559146387,
+    759.4234274627049
+   ],
+   "size": [
+    510.2709038096009,
+    366
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [
+    {
+     "label": "text",
+     "localized_name": "text",
+     "name": "text",
+     "type": "STRING",
+     "widget": {
+      "name": "text"
+     },
+     "link": null
+    },
+    {
+     "label": "seed",
+     "localized_name": "seed",
+     "name": "seed",
+     "type": "INT",
+     "widget": {
+      "name": "seed"
+     },
+     "link": null
+    },
+    {
+     "label": "resolve_wildcards",
+     "localized_name": "resolve_wildcards",
+     "name": "resolve_wildcards",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "resolve_wildcards"
+     },
+     "link": null
+    },
+    {
+     "label": "font_size",
+     "localized_name": "font_size",
+     "name": "font_size",
+     "type": "INT",
+     "widget": {
+      "name": "font_size"
+     },
+     "link": null
+    },
+    {
+     "label": "text_color",
+     "localized_name": "text_color",
+     "name": "text_color",
+     "type": "COMBO",
+     "widget": {
+      "name": "text_color"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "label": "prompt",
+     "localized_name": "prompt",
+     "name": "prompt",
+     "type": "STRING",
+     "links": [
+      68
+     ]
+    }
+   ],
+   "title": "RedNode Lora Keywords",
+   "properties": {
+    "cnr_id": "rednode-studio",
+    "ver": "1.7.0",
+    "Node name for S&R": "RedNodePromptBox",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "input_ue_unconnectable": {},
+     "version": "7.8"
+    },
+    "rn_tools_hidden": true
+   },
+   "widgets_values": [
+    "MeIoN Style Type-I",
+    872697705137892,
+    "randomize",
+    true,
+    16,
+    "default"
+   ],
+   "widgets_values_named": {
+    "text": "MeIoN Style Type-I",
+    "seed": 872697705137892,
+    "control_after_generate": "randomize",
+    "resolve_wildcards": true,
+    "font_size": 16,
+    "text_color": "default"
+   },
+   "color": "#222",
+   "bgcolor": "#000"
+  },
+  {
+   "id": 35,
+   "type": "EmptyLatentImage",
+   "pos": [
+    -1103.5601781725409,
+    -612.7719041018761
+   ],
+   "size": [
+    315.25618463597766,
+    234.6001318652818
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 4,
+   "inputs": [
+    {
+     "label": "width",
+     "localized_name": "width",
+     "name": "width",
+     "type": "INT",
+     "widget": {
+      "name": "width"
+     },
+     "link": null
+    },
+    {
+     "label": "height",
+     "localized_name": "height",
+     "name": "height",
+     "type": "INT",
+     "widget": {
+      "name": "height"
+     },
+     "link": null
+    },
+    {
+     "label": "batch_size",
+     "localized_name": "batch_size",
+     "name": "batch_size",
+     "type": "INT",
+     "widget": {
+      "name": "batch_size"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "label": "LATENT",
+     "localized_name": "LATENT",
+     "name": "LATENT",
+     "type": "LATENT",
+     "links": [
+      77,
+      78
+     ]
+    }
+   ],
+   "properties": {
+    "cnr_id": "comfy-core",
+    "ver": "0.42.0",
+    "Node name for S&R": "EmptyLatentImage",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "input_ue_unconnectable": {},
+     "version": "7.8"
+    }
+   },
+   "widgets_values": [
+    1024,
+    1024,
+    1
+   ],
+   "widgets_values_named": {
+    "width": 1024,
+    "height": 1024,
+    "batch_size": 1
+   }
+  },
+  {
+   "id": 39,
+   "type": "RedNodeSwitch",
+   "pos": [
+    -1539.8632002130892,
+    796.3429434899044
+   ],
+   "size": [
+    476.3888549804665,
+    297.83328247070165
+   ],
+   "flags": {},
+   "order": 19,
+   "mode": 0,
+   "inputs": [
+    {
+     "label": "input_1",
+     "localized_name": "input_1",
+     "name": "input_1",
+     "shape": 7,
+     "type": "*",
+     "link": 81
+    },
+    {
+     "label": "input_2",
+     "localized_name": "input_2",
+     "name": "input_2",
+     "shape": 7,
+     "type": "*",
+     "link": 82
+    },
+    {
+     "label": "selected",
+     "localized_name": "selected",
+     "name": "selected",
+     "type": "STRING",
+     "widget": {
+      "name": "selected"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "label": "IMAGE",
+     "localized_name": "selected",
+     "name": "selected",
+     "type": "IMAGE",
+     "links": [
+      83
+     ]
+    }
+   ],
+   "title": "RedNode Switch Style Choice",
+   "properties": {
+    "cnr_id": "rednode-studio",
+    "ver": "1.7.0",
+    "Node name for S&R": "RedNodeSwitch",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "input_ue_unconnectable": {},
+     "version": "7.8"
+    }
+   },
+   "widgets_values": [
+    "1 \u00b7 Realistic",
+    "{\"labels\":{\"1\":\"Realistic\",\"2\":\"Anime\"}}",
+    "{\"labels\":{\"1\":\"Realistic\",\"2\":\"Anime\"}}"
+   ],
+   "widgets_values_named": {
+    "selected": "1 \u00b7 Realistic",
+    "labels": "{\"labels\":{\"1\":\"Realistic\",\"2\":\"Anime\"}}",
+    "rednode_switch_ui": "{\"labels\":{\"1\":\"Realistic\",\"2\":\"Anime\"}}"
+   },
+   "color": "#432",
+   "bgcolor": "#653"
+  },
+  {
+   "id": 40,
+   "type": "RedNodeNote",
+   "pos": [
+    -1954.7026329738903,
+    755.35907510455
+   ],
+   "size": [
+    374.15386747364687,
+    372.53827858113937
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "inputs": [
+    {
+     "label": "note",
+     "localized_name": "note",
+     "name": "note",
+     "type": "STRING",
+     "widget": {
+      "name": "note"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "cnr_id": "rednode-studio",
+    "ver": "1.7.0",
+    "Node name for S&R": "RedNodeNote",
+    "rn_note_migrated": true,
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "input_ue_unconnectable": {},
+     "version": "7.8"
+    },
+    "font_size": 64,
+    "font": "Lucida Console",
+    "backdrop": "transparent",
+    "glow": 0,
+    "color": "custom"
+   },
+   "widgets_values": [
+    "Select your Style Here\n"
+   ],
+   "widgets_values_named": {
+    "note": "Select your Style Here\n"
+   },
+   "color": "#222",
+   "bgcolor": "#000"
+  },
+  {
+   "id": 41,
+   "type": "RedNodeNotePanel",
+   "pos": [
+    -2366.600545705155,
+    -431.28029478558807
+   ],
+   "size": [
+    430,
+    200
+   ],
+   "flags": {
+    "collapsed": true
+   },
+   "order": 8,
+   "mode": 0,
+   "inputs": [
+    {
+     "label": "config",
+     "localized_name": "config",
+     "name": "config",
+     "type": "STRING",
+     "widget": {
+      "name": "config"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "cnr_id": "rednode-studio",
+    "ver": "1.7.0",
+    "Node name for S&R": "RedNodeNotePanel",
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "input_ue_unconnectable": {},
+     "version": "7.8"
+    }
+   },
+   "widgets_values": [
+    "{}",
+    ""
+   ],
+   "widgets_values_named": {
+    "config": "{}",
+    "rednode_note_panel_ui": ""
+   }
+  },
+  {
+   "id": 43,
+   "type": "MarkdownNote",
+   "pos": [
+    -2964.7946650429462,
+    -343.8291112940605
+   ],
+   "size": [
+    911.8421852161928,
+    799.6472217988068
+   ],
+   "flags": {},
+   "order": 9,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "title": "RedNode Moss Remake Node",
+   "properties": {
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.5.2",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "widgets_values": [
+    "\nPicture in, picture out on MOSS-Image. Load a picture and the Remake node copies its look, its pose and its scene into a new render. Leave the prompt short and the picture leads. Write more and the prompt takes over.\n\n**Node packs this workflow needs**\n\n| Pack | What it does here |\n| --- | --- |\n| [RedNode Studio](https://github.com/RedNodeAI/ComfyUI-RedNodeStudio) | The Remake node, the LoRA Stack, the Prompt Box, the Style Switch, Review and Save |\n\nEverything else is core ComfyUI. ComfyUI Manager offers RedNode Studio when the workflow opens. Restart ComfyUI after installing it.\n\n\n**Model files**\n\nPut each file in the folder named.\n\n*Diffusion model* into `models/diffusion_models`\n\n| File | Where |\n| --- | --- |\n| `artiusMoss_v10.safetensors` | [Artius Moss v1.0](https://civitai.com/models/3010191?modelVersionId=3416029) |\n| or `moss_image_sft_bf16.safetensors`, `moss_image_sft_int8_convrot.safetensors` for a smaller card | [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image), the base model |\n\n*Text encoder* into `models/text_encoders`, CLIP type `moss_image`\n\n| File | Where |\n| --- | --- |\n| `Heretic-Qwen3.5-9B-int8-convrot-Comfy.safetensors` | [Heretical Qwen3.5 9B int8 ConvRot](https://www.modelscope.cn/models/rzgar/Heretical-Qwen3.5-9B-int8-convrot-Comfy) |\n| or `qwen3.5_9b_int8_convrot.safetensors` | [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image), the stock encoder |\n\n*VAE* into `models/vae`\n\n| File | Where |\n| --- | --- |\n| `flux2-vae.safetensors` | [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image) |\n\n*LoRAs* into `models/loras`\n\n| File | Used by | Where |\n| --- | --- | --- |\n| `moss_remake_v1.safetensors` | the Look LoRA, both Remake nodes | [RedNode Studio on GitHub](https://github.com/RedNodeAI/ComfyUI-RedNodeStudio) |\n| `PornMaster_Moss_Realism_slider_V1.safetensors` | the Realism look, at 2 | [PornMaster Moss Realism Slider](https://civitai.com/models/3010059?modelVersionId=3415845) |\n| `MeIoN_MOSS.safetensors` | the Anime look, at 1 | [MeIoN Artist Style, MOSS v1.0](https://civitai.com/models/2798280?modelVersionId=3423430) |\n| `moss_anima_pure_text_slider_rank16.safetensors` | the LoRA Stack | [Moss Quality Enhance Textslider](https://civitai.com/models/3008688?modelVersionId=3414043) |\n| `MysticXXX-Moss-V1.safetensors` | the LoRA Stack | [[Moss] Mystic XXX](https://civitai.com/models/3015391?modelVersionId=3422843) |\n\n\n**The two Remake nodes**\n\n**Realistic** and **Anime** sit in groups of their own. Pick one on the **Style Choice** switch. Only the picked one runs, the other is skipped. Realistic carries the Realism Slider, Anime carries MeIoN. MeIoN's trigger `MeIoN Style Type-I` sits in the **LoRA Keywords** box. Feel free to try `MeIoN Style Type-II` also.\n\n**Using it**\n\n1. Load your picture in **Your Picture**. It is picture 1, the one the look, pose and scene are copied from.\n2. The result takes the shape of picture 1. To set your own size, turn on **New Latent** and set it there.\n3. Write a few words in the **Prompt Box**, or keep it short and let the picture lead.\n4. Pick the style on **Style Choice**, set **Look Strength** on that Remake node, then queue.\n\n"
+   ],
+   "widgets_values_named": {
+    "text": "\nPicture in, picture out on MOSS-Image. Load a picture and the Remake node copies its look, its pose and its scene into a new render. Leave the prompt short and the picture leads. Write more and the prompt takes over.\n\n**Node packs this workflow needs**\n\n| Pack | What it does here |\n| --- | --- |\n| [RedNode Studio](https://github.com/RedNodeAI/ComfyUI-RedNodeStudio) | The Remake node, the LoRA Stack, the Prompt Box, the Style Switch, Review and Save |\n\nEverything else is core ComfyUI. ComfyUI Manager offers RedNode Studio when the workflow opens. Restart ComfyUI after installing it.\n\n\n**Model files**\n\nPut each file in the folder named.\n\n*Diffusion model* into `models/diffusion_models`\n\n| File | Where |\n| --- | --- |\n| `artiusMoss_v10.safetensors` | [Artius Moss v1.0](https://civitai.com/models/3010191?modelVersionId=3416029) |\n| or `moss_image_sft_bf16.safetensors`, `moss_image_sft_int8_convrot.safetensors` for a smaller card | [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image), the base model |\n\n*Text encoder* into `models/text_encoders`, CLIP type `moss_image`\n\n| File | Where |\n| --- | --- |\n| `Heretic-Qwen3.5-9B-int8-convrot-Comfy.safetensors` | [Heretical Qwen3.5 9B int8 ConvRot](https://www.modelscope.cn/models/rzgar/Heretical-Qwen3.5-9B-int8-convrot-Comfy) |\n| or `qwen3.5_9b_int8_convrot.safetensors` | [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image), the stock encoder |\n\n*VAE* into `models/vae`\n\n| File | Where |\n| --- | --- |\n| `flux2-vae.safetensors` | [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image) |\n\n*LoRAs* into `models/loras`\n\n| File | Used by | Where |\n| --- | --- | --- |\n| `moss_remake_v1.safetensors` | the Look LoRA, both Remake nodes | [RedNode Studio on GitHub](https://github.com/RedNodeAI/ComfyUI-RedNodeStudio) |\n| `PornMaster_Moss_Realism_slider_V1.safetensors` | the Realism look, at 2 | [PornMaster Moss Realism Slider](https://civitai.com/models/3010059?modelVersionId=3415845) |\n| `MeIoN_MOSS.safetensors` | the Anime look, at 1 | [MeIoN Artist Style, MOSS v1.0](https://civitai.com/models/2798280?modelVersionId=3423430) |\n| `moss_anima_pure_text_slider_rank16.safetensors` | the LoRA Stack | [Moss Quality Enhance Textslider](https://civitai.com/models/3008688?modelVersionId=3414043) |\n| `MysticXXX-Moss-V1.safetensors` | the LoRA Stack | [[Moss] Mystic XXX](https://civitai.com/models/3015391?modelVersionId=3422843) |\n\n\n**The two Remake nodes**\n\n**Realistic** and **Anime** sit in groups of their own. Pick one on the **Style Choice** switch. Only the picked one runs, the other is skipped. Realistic carries the Realism Slider, Anime carries MeIoN. MeIoN's trigger `MeIoN Style Type-I` sits in the **LoRA Keywords** box. Feel free to try `MeIoN Style Type-II` also.\n\n**Using it**\n\n1. Load your picture in **Your Picture**. It is picture 1, the one the look, pose and scene are copied from.\n2. The result takes the shape of picture 1. To set your own size, turn on **New Latent** and set it there.\n3. Write a few words in the **Prompt Box**, or keep it short and let the picture lead.\n4. Pick the style on **Style Choice**, set **Look Strength** on that Remake node, then queue.\n\n"
+   },
+   "color": "#222",
+   "bgcolor": "#000"
+  },
+  {
+   "id": 44,
+   "type": "MarkdownNote",
+   "pos": [
+    599.3048385689947,
+    625.6608200707286
+   ],
+   "size": [
+    542.2233442787187,
+    349.71902837429957
+   ],
+   "flags": {},
+   "order": 10,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "title": "Look Strength, a quick guide",
+   "properties": {
+    "ue_properties": {
+     "widget_ue_connectable": {},
+     "version": "7.5.2",
+     "input_ue_unconnectable": {}
+    }
+   },
+   "widgets_values": [
+    "**Look Strength, a quick guide**\n\nLower copies the picture more closely. Higher hands more of it to your prompt.\n\n| Look Strength | What it does |\n| --- | --- |\n| **0 to 0.2** | Close to a straight copy. Little is redrawn |\n| **0.25 to 0.3** | A real copy: the pose, the scene and the people kept closely |\n| **0.35 to 0.45** | The sweet spot. The pose and details remade in a new drawing |\n| **0.5 to 0.6** | Looser. The picture still sets the pose, your prompt shapes more |\n| **0.65 to 0.9** | Your prompt leads. The picture's pose and layout carry through |\n| **1.0** | With Hold Until 1.0, a place you write replaces the background and the people stay |\n\n**Hold Until** is how long the picture keeps its grip on the render. At 1.0 it holds the whole way. At about 0.15 it lets go early, so the prompt shapes the finish. Pair a low Hold Until with a short prompt and the picture still leads.\n"
+   ],
+   "widgets_values_named": {
+    "text": "**Look Strength, a quick guide**\n\nLower copies the picture more closely. Higher hands more of it to your prompt.\n\n| Look Strength | What it does |\n| --- | --- |\n| **0 to 0.2** | Close to a straight copy. Little is redrawn |\n| **0.25 to 0.3** | A real copy: the pose, the scene and the people kept closely |\n| **0.35 to 0.45** | The sweet spot. The pose and details remade in a new drawing |\n| **0.5 to 0.6** | Looser. The picture still sets the pose, your prompt shapes more |\n| **0.65 to 0.9** | Your prompt leads. The picture's pose and layout carry through |\n| **1.0** | With Hold Until 1.0, a place you write replaces the background and the people stay |\n\n**Hold Until** is how long the picture keeps its grip on the render. At 1.0 it holds the whole way. At about 0.15 it lets go early, so the prompt shapes the finish. Pair a low Hold Until with a short prompt and the picture still leads.\n"
+   },
+   "color": "#222",
+   "bgcolor": "#000"
+  }
+ ],
+ "links": [
+  [
+   10,
+   6,
+   0,
+   7,
+   0,
+   "LATENT"
+  ],
+  [
+   26,
+   10,
+   0,
+   12,
+   0,
+   "MODEL"
+  ],
+  [
+   27,
+   10,
+   1,
+   12,
+   1,
+   "CLIP"
+  ],
+  [
+   29,
+   1,
+   0,
+   12,
+   3,
+   "IMAGE"
+  ],
+  [
+   30,
+   12,
+   0,
+   6,
+   0,
+   "MODEL"
+  ],
+  [
+   31,
+   12,
+   1,
+   6,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   32,
+   12,
+   2,
+   6,
+   2,
+   "CONDITIONING"
+  ],
+  [
+   33,
+   12,
+   3,
+   6,
+   3,
+   "LATENT"
+  ],
+  [
+   34,
+   12,
+   4,
+   6,
+   9,
+   "FLOAT"
+  ],
+  [
+   43,
+   18,
+   0,
+   10,
+   0,
+   "MODEL"
+  ],
+  [
+   44,
+   19,
+   0,
+   10,
+   1,
+   "CLIP"
+  ],
+  [
+   45,
+   20,
+   0,
+   7,
+   1,
+   "VAE"
+  ],
+  [
+   46,
+   20,
+   0,
+   12,
+   2,
+   "VAE"
+  ],
+  [
+   49,
+   20,
+   0,
+   25,
+   1,
+   "VAE"
+  ],
+  [
+   54,
+   16,
+   0,
+   13,
+   0,
+   "IMAGE"
+  ],
+  [
+   55,
+   10,
+   0,
+   23,
+   0,
+   "MODEL"
+  ],
+  [
+   56,
+   10,
+   1,
+   23,
+   1,
+   "CLIP"
+  ],
+  [
+   57,
+   20,
+   0,
+   23,
+   2,
+   "VAE"
+  ],
+  [
+   58,
+   1,
+   0,
+   23,
+   3,
+   "IMAGE"
+  ],
+  [
+   59,
+   23,
+   0,
+   24,
+   0,
+   "MODEL"
+  ],
+  [
+   60,
+   23,
+   1,
+   24,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   61,
+   23,
+   2,
+   24,
+   2,
+   "CONDITIONING"
+  ],
+  [
+   62,
+   23,
+   4,
+   24,
+   9,
+   "FLOAT"
+  ],
+  [
+   63,
+   23,
+   3,
+   24,
+   3,
+   "LATENT"
+  ],
+  [
+   64,
+   24,
+   0,
+   25,
+   0,
+   "LATENT"
+  ],
+  [
+   67,
+   27,
+   0,
+   23,
+   5,
+   "STRING"
+  ],
+  [
+   69,
+   27,
+   0,
+   12,
+   5,
+   "STRING"
+  ],
+  [
+   77,
+   35,
+   0,
+   12,
+   4,
+   "LATENT"
+  ],
+  [
+   78,
+   35,
+   0,
+   23,
+   4,
+   "LATENT"
+  ],
+  [
+   81,
+   7,
+   0,
+   39,
+   0,
+   "IMAGE"
+  ],
+  [
+   82,
+   25,
+   0,
+   39,
+   1,
+   "IMAGE"
+  ],
+  [
+   83,
+   39,
+   0,
+   16,
+   0,
+   "IMAGE"
+  ],
+  [
+   68,
+   28,
+   0,
+   27,
+   0,
+   "STRING"
+  ],
+  [
+   66,
+   22,
+   0,
+   27,
+   1,
+   "STRING"
+  ]
+ ],
+ "groups": [
+  {
+   "id": 1,
+   "title": "Models",
+   "bounding": [
+    -2481.018400010817,
+    -929.7509037565321,
+    415.48511608233184,
+    515.9183233203623
+   ],
+   "color": "#3f789e",
+   "flags": {}
+  },
+  {
+   "id": 2,
+   "title": "Input",
+   "bounding": [
+    -2034.5230397654982,
+    -931.3046181791127,
+    1700.8995057101226,
+    2104.8966589300794
+   ],
+   "color": "#3f789e",
+   "flags": {}
+  },
+  {
+   "id": 3,
+   "title": "Remake Node Realistic",
+   "bounding": [
+    -267.81703538259643,
+    -908.0337348542766,
+    840.0451090244278,
+    1014.6975286960674
+   ],
+   "color": "#1e5233",
+   "flags": {}
+  },
+  {
+   "id": 4,
+   "title": "Save and Preview",
+   "bounding": [
+    606.1642379662458,
+    -580.9938207326226,
+    1731.0135486243976,
+    1130.1107894556587
+   ],
+   "color": "#3f789e",
+   "flags": {}
+  },
+  {
+   "id": 5,
+   "title": "Remake Node Anime",
+   "bounding": [
+    -279.9281009200632,
+    149.01511661083637,
+    840.0451090244278,
+    1014.6975286960674
+   ],
+   "color": "#1d3f6e",
+   "flags": {}
+  },
+  {
+   "id": 6,
+   "title": "New Latent (add your own or disable to follow same as input)",
+   "bounding": [
+    -1232.8403907003155,
+    -797.6412776944874,
+    588.8262734974212,
+    694.3407405178039
+   ],
+   "color": "#3f789e",
+   "flags": {}
+  }
+ ],
+ "config": {},
+ "extra": {
+  "ds": {
+   "scale": 0.6611570247934111,
+   "offset": [
+    3309.4892373402986,
+    1189.1554132009794
+   ]
+  },
+  "ue_links": [],
+  "links_added_by_ue": [],
+  "k2cf_state_id": "k2cf_1790752068271_q9ltihm4vnn",
+  "anomalous_hashes": {},
+  "frontendVersion": "1.57.1",
+  "VHS_latentpreview": false,
+  "VHS_latentpreviewrate": 0,
+  "VHS_MetadataImage": true,
+  "VHS_KeepIntermediate": true
+ },
+ "extensions": {
+  "widget_idx_map": {
+   "6": {
+    "seed": 0,
+    "sampler_name": 4,
+    "scheduler": 5
+   },
+   "10": {
+    "seed": 2
+   }
+  },
+  "seed_widgets": {
+   "6": 0,
+   "10": 2
+  }
+ },
+ "version": 0.4
+}

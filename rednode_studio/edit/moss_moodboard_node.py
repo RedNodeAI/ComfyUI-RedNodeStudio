@@ -6,7 +6,7 @@ remakes them in its own way, 1.0 lets a written place replace the background. Th
 (shaped like picture 1, or picture 1 itself for image to image) and the denoise to sample it at.
 
 The subject role (the Content LoRA) stays in moss_build for the Workspace's later use; the node does not offer it.
-Registered from local/ while the MOSS Remake is pinned (see workspace.MOSS_MOOD_ON).
+Registered by the pack when this ComfyUI has core's MOSS-Image edit encoder.
 """
 import torch
 

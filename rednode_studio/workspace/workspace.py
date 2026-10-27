@@ -526,10 +526,8 @@ MOSS_MOOD_LAYOUTS = ("ai-toolkit", "ai-toolkit (kv_cache off)", "Moss-Image-Edit
 MOSS_MOOD_LAYOUT = MOSS_MOOD_LAYOUTS[0]
 MOSS_MOOD_REFS = 4                        # the edit encoder reads four pictures at most
 MOSS_MOOD_PX = 1024                       # the long side the references are sent at (ours trained at 1 MP)
-# PINNED (2026-10-23): the first renders were poor, nothing like the Krea 2 Moodboard, so the tab is off in the
-# shipped pack; local/moss_moodboard.py (gitignored) switches it on for one install. Dormant until MOSS has a
-# real style path: the parser still reads the tab, the build and the panel do nothing with it.
-MOSS_MOOD_ON = False
+# the MOSS Remake tab; False leaves the parser reading it while the build does nothing with it
+MOSS_MOOD_ON = True
 
 
 def moss_mood_names(n):

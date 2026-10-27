@@ -1596,7 +1596,7 @@ function hiddenTabSet() {
   const known = new Set(TAB_ORDER.map((t) => t.id));
   const out = new Set((Array.isArray(raw) ? raw : [])
     .map(String).filter((id) => known.has(id) && id !== "advanced"));
-  if (!mossMoodOn()) out.add("moss_mood");          // pinned, local-only
+  if (!mossMoodOn()) out.add("moss_mood");
   return out;
 }
 
@@ -1649,10 +1649,9 @@ const MOSS_MOOD_QUICK = [
 ];
 const MOSS_MOOD_LAYOUTS = ["ai-toolkit", "ai-toolkit (kv_cache off)", "Moss-Image-Edit"];
 const MOSS_MOOD_REFS = 4;
-// PINNED (2026-10-23): off in the shipped pack, on where web/rednode_local_moss_mood.js (gitignored) sets
-// window.rnMossMoodboard; the server's local/moss_moodboard.py is the other half. Without the flag the sub-tab,
-// its right-click target and its light are not there.
-const mossMoodOn = () => !!(globalThis.window && globalThis.window.rnMossMoodboard);
+// the MOSS Remake tab is on unless window.rnMossMoodboard is set false; off, its tab, right-click target and light
+// are not there
+const mossMoodOn = () => globalThis.window?.rnMossMoodboard !== false;
 const identitySubs = () => IDENTITY_SUBS.filter((s) => s.id !== "moss_mood" || mossMoodOn());
 export const AUTO_TAB_IDS = ["subject", "scene", "moodboard", "i2i", "ai", ...TEXT_TAB_IDS];
 // INJECT INTO, stored as "follow the rig" rather than as a row's name, so the
@@ -3458,7 +3457,7 @@ function openGalleryMenu(node, tabName, entry, ev) {
     }
   }
   for (const [target, label] of SEND_TARGETS) {
-    if (target === "moss_mood" && !mossMoodOn()) continue;       // pinned, local-only
+    if (target === "moss_mood" && !mossMoodOn()) continue;
     if (target === tabName) continue;
     const dup = node._rnCfg.tabs[target === "subject_person" ? "subject" : target]
       ?.images.includes(entry);

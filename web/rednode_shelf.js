@@ -230,10 +230,9 @@ const SEND_TO = [
 // editor_src is the Tools source picture: Re-render reads it, and so do Re-angle and Swap
 const OVERRIDE_LABEL = { i2i: "Img2Img", editor_src: "Re-render", subject: "Subject",
                          scene: "Scene", moodboard: "Moodboard", moss_mood: "MOSS Remake" };
-// the MOSS Remake joins the sends and the override while this install has its tab switched on
-// (window.rnMossMoodboard, set by a local file); the shipped pack has no such tab
+// the MOSS Remake joins the sends and the override unless its tab is switched off (window.rnMossMoodboard false)
 function sendTargets() {
-  return globalThis.window?.rnMossMoodboard ? [...SEND_TO, ["moss_mood", "MOSS Remake"]] : SEND_TO;
+  return globalThis.window?.rnMossMoodboard !== false ? [...SEND_TO, ["moss_mood", "MOSS Remake"]] : SEND_TO;
 }
 const OVERRIDE_DEFAULT = ["i2i", "editor_src"];
 
