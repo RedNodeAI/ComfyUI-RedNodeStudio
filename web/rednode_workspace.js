@@ -1623,7 +1623,7 @@ const TEXT_TABS_META = {
 const MULTI_TAB_IDS = ["moodboard", "moss_mood", ...TEXT_TAB_IDS];
 // the MOSS Moodboard's own settings, workspace.py's defaults
 const MOSS_MOOD_LORA = "moss_mood_v1_5000.safetensors";
-const MOSS_CONTENT_LORA = "moss_content_v1_3000.safetensors";
+const MOSS_CONTENT_LORA = "moss_content_v1_4200.safetensors";
 const MOSS_MOOD_LEAD = "In the look of {images}: ";
 const MOSS_MOOD_LAYOUTS = ["ai-toolkit", "ai-toolkit (kv_cache off)", "Moss-Image-Edit"];
 const MOSS_MOOD_REFS = 4;

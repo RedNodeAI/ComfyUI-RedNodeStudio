@@ -13,7 +13,7 @@ import torch
 MAX_REFS = 4          # the edit encoder reads four pictures at most
 REF_PX = 1024         # the long side a reference is sent at (the LoRAs trained at 1 MP)
 LOOK_DEFAULT = "moss_mood_v1_5000.safetensors"
-CONTENT_DEFAULT = "moss_content_v1_3000.safetensors"
+CONTENT_DEFAULT = "moss_content_v1_4200.safetensors"
 NONE = "None"
 
 
