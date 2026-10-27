@@ -1813,6 +1813,7 @@ export function readCfg(node) {
       if (!Number.isFinite(+t.hold_until)) t.hold_until = 1;
       if (typeof t.match_ratio !== "boolean") t.match_ratio = false;
       if (typeof t.i2i_on !== "boolean") t.i2i_on = false;
+      if (!Number.isFinite(+t.batch_repeats)) t.batch_repeats = 1;
       if (!Number.isFinite(+t.i2i_denoise)) t.i2i_denoise = 0.8;
       if (!t.styles || typeof t.styles !== "object") t.styles = {};
       for (const k of Object.keys(MOSS_STYLES)) {
@@ -18923,7 +18924,10 @@ function mossMoodTabs(node, body) {
     note.textContent = `${t.sel.length} selected: the first ${MOSS_MOOD_REFS} go to the model, the edit LoRA reads four pictures.`;
     body.appendChild(note);
   }
-  galleryBody(node, body, "moss_mood", IMAGE_TABS.moss_mood, { multi: true, layout: "tabs" });
+  // the gallery or the folder batch, one at a time, as on the other picture tabs
+  const view = sourceSwitch(node, body, "moss_mood", "Gallery");
+  if (view === "own") galleryBody(node, body, "moss_mood", IMAGE_TABS.moss_mood, { multi: true, layout: "tabs" });
+  else mossBatchBox(node, body, t);
   if (!MODEL_LISTS) fetchModelLists().then(() => render(node));
 
   // the roles, their dials, your own words, what is sent; the LoRA files and layout in a fold: one card
@@ -23510,6 +23514,116 @@ export function editorBatchOpts(node) {
       return String(d.prompt_id || "");
     },
   };
+}
+
+// THE MOSS MOODBOARD'S FOLDER BATCH: each folder picture is the moodboard's picture 1, alone, for its runs,
+// Repeats times, each repeat on the next seed (a random seed rolls anyway). Run All Batch walks the pictures one
+// at a time with the strip's marks; Queue Batch puts every run in ComfyUI's queue now, with the settings as they
+// are this moment, so changed settings can queue another batch behind it.
+async function mossBatchBase(node) {
+  const { output } = await app.graphToPrompt();
+  const wsKey = promptKeyFor(output, node);
+  if (!wsKey) throw new Error("the Workspace is not in the queued graph");
+  return { pruned: pruneToNode(output, wsKey), wsKey };
+}
+function mossBatchCopy({ pruned, wsKey }, file, k) {
+  const p = JSON.parse(JSON.stringify(pruned));
+  const c = JSON.parse(p[wsKey].inputs.config || "{}");
+  const t2 = (c.tabs ||= {}).moss_mood ||= {};
+  t2.on = true;
+  t2.images = [file];
+  t2.sel = [0];
+  t2.random = false;
+  const m = c.models ||= {};
+  if (k > 0 && !m.seed_random) m.seed = ((Number(m.seed) || 0) + k) % 4294967296;
+  p[wsKey].inputs.config = JSON.stringify(c);
+  return p;
+}
+async function mossQueue(prompt) {
+  const res = await api.fetchApi("/prompt", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt, client_id: api.clientId ?? api.socket?.clientId }),
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok || d.error) throw new Error(d.error?.message || d.error || `queue refused it (${res.status})`);
+  return String(d.prompt_id || "");
+}
+const mossRepeats = (node) => Math.max(1, Math.min(20, Math.round(+node._rnCfg.tabs.moss_mood.batch_repeats || 1)));
+function mossBatchPrecheck(node) {
+  const t = node._rnCfg.tabs.moss_mood;
+  if (!t.on) return "The MOSS Moodboard is switched off. Switch it on, then run the batch again.";
+  if (!t.look_on) return "Look is off, so the folder pictures would not be sent. Turn Look on first.";
+  return "";
+}
+export function mossBatchOpts(node) {
+  return {
+    title: "BATCH FOLDER",
+    runLabel: "Run All Batch",
+    loadImages: !!node._rnCfg.tabs.moss_mood.on,
+    precheck: () => mossBatchPrecheck(node),
+    onRun: async (file) => {
+      const base = await mossBatchBase(node);
+      let last = "";
+      for (let k = 0; k < mossRepeats(node); k++) last = await mossQueue(mossBatchCopy(base, file, k));
+      advanceSeeds(base.pruned, Object.keys(base.pruned));
+      return last;                       // the queue runs in order, so the last one done means all are
+    },
+  };
+}
+async function queueMossBatch(node) {
+  const st = batchState(node, "moss_mood");
+  const why = mossBatchPrecheck(node);
+  if (why) { alert(why); return; }
+  const order = st.sel?.size ? [...st.sel].sort((a, b) => a - b) : st.files.map((_, i) => i);
+  if (!order.length) return;
+  const reps = mossRepeats(node);
+  const base = await mossBatchBase(node);
+  let n = 0;
+  for (const i of order) {
+    for (let k = 0; k < reps; k++) {
+      await mossQueue(mossBatchCopy(base, st.files[i], k));
+      n += 1;
+    }
+  }
+  advanceSeeds(base.pruned, Object.keys(base.pruned));
+  st.note = `Queued ${n} run${n === 1 ? "" : "s"}: ${order.length} picture${order.length === 1 ? "" : "s"}`
+          + (reps > 1 ? ` x ${reps}` : "") + ". Change settings and queue again to add another batch.";
+  render(node);
+}
+function mossBatchBox(node, body, t) {
+  batchStrip(node, "moss_mood", body, mossBatchOpts(node));
+  const st = batchState(node, "moss_mood");
+  const row = document.createElement("div");
+  row.className = "rn-ws-row";
+  row.style.cssText = "gap:8px;align-items:center;flex-wrap:wrap";
+  const lab = document.createElement("span");
+  lab.className = "rn-ws-note";
+  lab.style.cssText = "flex:none";
+  lab.textContent = "Repeats Per Picture";
+  const rep = document.createElement("input");
+  rep.type = "number";
+  rep.className = "rn-ws-filebox";
+  rep.style.cssText = "flex:none;width:64px";
+  rep.min = 1; rep.max = 20; rep.step = 1;
+  rep.value = String(mossRepeats(node));
+  rep.dataset.choice = "moss_mood_batch_repeats";
+  rep.title = "How many times each picture runs, each on the next seed, for more results from one picture.";
+  rep.addEventListener("change", () => {
+    t.batch_repeats = Math.max(1, Math.min(20, Math.round(+rep.value || 1)));
+    writeCfg(node); render(node);
+  });
+  const q = document.createElement("button");
+  q.className = "rn-ws-btn";
+  q.style.cssText = "width:auto;padding:4px 14px;background:#2b3a4d;color:#cfe6ff;border-color:#3d5570";
+  q.textContent = st.sel?.size ? `Queue Selected (${st.sel.size})` : "Queue Batch";
+  q.dataset.choice = "moss_mood_batch_queue";
+  q.disabled = !st.files.length || st.running;
+  q.title = "Put every run in ComfyUI's queue now, with the settings as they are. Change settings and queue "
+          + "again to add another batch behind it.";
+  q.onclick = () => queueMossBatch(node).catch((e) => alert(`Queue Batch failed: ${e.message}`));
+  row.append(lab, rep, q);
+  body.appendChild(row);
 }
 
 export function i2iBatchOpts(node) {
