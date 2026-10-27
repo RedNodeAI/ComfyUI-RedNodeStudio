@@ -18920,6 +18920,7 @@ function mossMoodTabs(node, body) {
     if (dim) r.style.opacity = "0.45";
     const l = document.createElement("span");
     l.className = "rn-ws-note";
+    l.style.cssText = "flex:none;width:150px";      // the boxes line up with the LoRA rows above
     l.textContent = label;
     const i = document.createElement("input");
     i.type = "number";
@@ -18953,6 +18954,7 @@ function mossMoodTabs(node, body) {
   yRow.className = "rn-ws-row";
   const yl = document.createElement("span");
   yl.className = "rn-ws-note";
+  yl.style.cssText = "flex:none;width:150px";
   yl.textContent = "Layout";
   const ys = document.createElement("select");
   ys.className = "rn-ws-sel";
