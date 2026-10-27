@@ -1625,6 +1625,15 @@ const MULTI_TAB_IDS = ["moodboard", "moss_mood", ...TEXT_TAB_IDS];
 const MOSS_MOOD_LORA = "moss_mood_v1_5000.safetensors";
 const MOSS_CONTENT_LORA = "moss_content_v1_4200.safetensors";
 const MOSS_MOOD_LEAD = "In the look of {images}: ";
+const MOSS_MOOD_STRENGTH = 0.4;
+// the quick settings: Look Strength and Hold Until pairs from the field tests
+const MOSS_MOOD_QUICK = [
+  ["Close Copy", 0.3, 1, "Look 0.30, Hold 1.00: a close copy of the pose and scene."],
+  ["Remake", 0.4, 1, "Look 0.40, Hold 1.00: the pose, scene and details remade in its own way. The best all-round."],
+  ["Prompt Leads", 0.4, 0.15, "Look 0.40, Hold 0.15: the pose copied loosely, your prompt counts for more."],
+  ["Prompt Pose", 0.65, 0.15, "Look 0.65, Hold 0.15: the pose from your prompt, its character and place stronger."],
+  ["New Location", 0.65, 1, "Look 0.65, Hold 1.00: your prompt's location replaces the background, the people stay."],
+];
 const MOSS_MOOD_LAYOUTS = ["ai-toolkit", "ai-toolkit (kv_cache off)", "Moss-Image-Edit"];
 const MOSS_MOOD_REFS = 4;
 // PINNED (2026-10-23): off in the shipped pack, on where web/rednode_local_moss_mood.js (gitignored) sets
@@ -1783,7 +1792,7 @@ export function readCfg(node) {
     if (name === "moss_mood") {
       // the edit LoRA on the model ("" is none), its strength and the lead that names the pictures
       if (typeof t.lora !== "string") t.lora = MOSS_MOOD_LORA;
-      if (!Number.isFinite(+t.lora_strength)) t.lora_strength = 1;
+      if (!Number.isFinite(+t.lora_strength)) t.lora_strength = MOSS_MOOD_STRENGTH;
       if (typeof t.lead !== "string") t.lead = MOSS_MOOD_LEAD;
       if (!MOSS_MOOD_LAYOUTS.includes(t.layout)) t.layout = MOSS_MOOD_LAYOUTS[0];
       // the two roles: Look on, Content off until turned on; the content LoRA named ready
@@ -18895,6 +18904,27 @@ function mossMoodTabs(node, body) {
     roleBtn("Content", "content_on", "moss_mood_role_content", "Carry the Subject tab's picture into the scene."));
   card.appendChild(roles);
 
+  // the quick settings: one click sets Look Strength and Hold Until; lit when both match
+  const qn = document.createElement("div");
+  qn.className = "rn-ws-note";
+  qn.textContent = "Quick Settings: Look Strength and Hold Until in one click.";
+  card.appendChild(qn);
+  const quick = document.createElement("div");
+  quick.className = "rn-ws-row";
+  quick.style.flexWrap = "wrap";
+  for (const [label, st, hold, tip] of MOSS_MOOD_QUICK) {
+    const b = document.createElement("button");
+    const lit = t.look_on && Math.abs(+t.lora_strength - st) < 0.001 && Math.abs(+t.hold_until - hold) < 0.001;
+    b.className = "rn-ws-btn" + (lit ? " on" : "");
+    b.style.cssText = "width:auto;padding:4px 12px";
+    b.textContent = label;
+    b.title = tip;
+    b.dataset.choice = "moss_mood_quick_" + label.toLowerCase().replace(/ /g, "_");
+    b.onclick = () => { t.lora_strength = st; t.hold_until = hold; t.look_on = true; writeCfg(node); render(node); };
+    quick.appendChild(b);
+  }
+  card.appendChild(quick);
+
   // the dials: the pack's dial row, a drag bar with its value beside it
   const dial = (label, key, lo, hi, step, tip, choice, dim) => {
     const r = document.createElement("div");
@@ -18926,7 +18956,8 @@ function mossMoodTabs(node, body) {
     card.appendChild(r);
   };
   dial("Look Strength", "lora_strength", 0, 2, 0.05,
-       "How strongly the look is carried. 1.0 is what the Look LoRA was trained at.", "moss_mood_look_strength",
+       "How far from the pictures. 0.25 to 0.3 copies the pose and scene closely, 0.35 to 0.45 remakes them in "
+       + "its own way, 0.65 and up lets your prompt lead more.", "moss_mood_look_strength",
        !t.look_on);
   dial("Content Strength", "content_strength", 0, 2, 0.05,
        "How strongly the subject is carried. 1.0 is what the Content LoRA was trained at.",
@@ -18954,8 +18985,9 @@ function mossMoodTabs(node, body) {
   const hasSubj = !!(t.content_on && t.content_lora && sub && sub.on !== false && (sub.images || []).length);
   const nLook = t.look_on ? Math.min(t.sel.length, MOSS_MOOD_REFS - (hasSubj ? 1 : 0)) : 0;
   const prow = (cfg.prompts?.rows || [])[cfg.prompts?.active] || (cfg.prompts?.rows || [])[0];
-  const sent = mossCompose(mossRoleLead(hasSubj, nLook), String(prow?.text || "").trim() || "(your prompt)",
-                           t.instructions || "");
+  const names = nLook ? mossNames(hasSubj ? 2 : 1, nLook) : hasSubj ? "Picture 1" : "the pictures";
+  const sent = mossCompose(mossRoleLead(hasSubj, nLook), String(prow?.text || "").trim(),
+                           t.instructions || "").replace(/\{images\}/g, names);
   const sv = document.createElement("div");
   sv.className = "rn-ws-note";
   sv.dataset.choice = "moss_mood_sent";

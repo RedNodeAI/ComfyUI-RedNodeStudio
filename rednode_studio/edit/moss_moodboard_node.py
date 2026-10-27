@@ -15,6 +15,7 @@ REF_PX = 1024         # the long side a reference is sent at (the LoRAs trained 
 LOOK_DEFAULT = "moss_mood_v1_5000.safetensors"
 CONTENT_DEFAULT = "moss_content_v1_4200.safetensors"
 NONE = "None"
+LOOK_STRENGTH = 0.4   # the field-tested default: 0.3 close copy, 0.4 remake, 0.65 the prompt leads more
 
 
 def _names(first, n):
@@ -76,7 +77,9 @@ def moss_build(model, clip, vae, prompt, subjects, looks, look_lora=NONE, look_s
     look = [_cap(s) for s in (looks or [])][:MAX_REFS - len(subj)] if use_look else []
     refs = subj + look
     role = lead if str(lead or "").strip() else role_lead(bool(subj), len(look))
-    text = compose(role, prompt, instructions)
+    # {images} in the prompt or instructions names the moodboard pictures
+    names = _names(1 + len(subj), len(look)) if look else (_names(1, 1) if subj else "the pictures")
+    text = compose(role, prompt, instructions).replace("{images}", names)
     neg_text = str(negative or "")
     if not refs:
         print("[%s] no pictures: a plain text encode, no LoRA" % who, flush=True)
@@ -87,7 +90,8 @@ def moss_build(model, clip, vae, prompt, subjects, looks, look_lora=NONE, look_s
     if hold_until < 0.999:
         # the pictures steer the first part of the steps, the plain prompt the rest
         positive = (_ranged(positive, 0.0, hold_until)
-                    + _ranged(plain_encode(clip, compose("", prompt, instructions)), hold_until, 1.0))
+                    + _ranged(plain_encode(clip, compose("", prompt, instructions).replace("{images}", "the pictures")),
+                             hold_until, 1.0))
         negative_c = _ranged(negative_c, 0.0, hold_until) + _ranged(plain_encode(clip, neg_text), hold_until, 1.0)
 
     used = []
@@ -126,13 +130,16 @@ class RedNodeMossMoodboard:
                 "clip": ("CLIP",),
                 "vae": ("VAE",),
                 "prompt": ("STRING", {"multiline": True, "dynamicPrompts": True, "default": "",
-                                      "tooltip": "What to make. The role line naming the pictures is put in front "
-                                                 "of it for you, unless Lead is written."}),
+                                      "tooltip": "What to make; may be left empty, the pictures lead. The role line "
+                                                 "naming the pictures is put in front of it for you, unless "
+                                                 "Lead is written. {images} names the moodboard pictures."}),
                 "look_lora": (loras, {"default": look_def,
                                       "tooltip": "The LoRA that carries the moodboard's look. Used only when "
                                                  "moodboard pictures are connected."}),
-                "look_strength": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 2.0, "step": 0.05,
-                                            "tooltip": "How strongly the look is carried. 1.0 is what it was trained at."}),
+                "look_strength": ("FLOAT", {"default": LOOK_STRENGTH, "min": 0.0, "max": 2.0, "step": 0.05,
+                                            "tooltip": "How far from the pictures. 0.25 to 0.3 copies the pose "
+                                                       "and scene closely, 0.35 to 0.45 remakes them in its own "
+                                                       "way, 0.65 and up lets the prompt lead more."}),
                 "content_lora": (loras, {"default": content_def,
                                          "tooltip": "The LoRA that carries the subject into a new scene. Used only "
                                                     "when a subject picture is connected."}),

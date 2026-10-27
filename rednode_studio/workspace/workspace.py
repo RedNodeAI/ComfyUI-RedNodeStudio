@@ -499,6 +499,7 @@ MOSS_MOOD_LORA = "moss_mood_v1_5000.safetensors"   # our look LoRA (hub projects
 # our content LoRA: named here, it turns the subject role on (the Subject tab's picture becomes Picture 1);
 # empty, the tab carries the look only. The tab starts empty: the name is the switch.
 MOSS_CONTENT_LORA = "moss_content_v1_4200.safetensors"
+MOSS_MOOD_STRENGTH = 0.4                          # the field-tested default: the picture remade, not traced
 MOSS_MOOD_LEAD = "In the look of {images}: "       # the role line it was trained with
 # core's edit layouts: which one a LoRA was trained with decides how its references reach the model. Ours and
 # every ai-toolkit one use "ai-toolkit" (references through the encoder's vision tower too, reference cache on);
@@ -1221,9 +1222,9 @@ def parse_config(config_json):
             # the tab's own settings: the edit LoRA on the model ("" is none), its strength, the lead that names
             # the pictures before the prompt (empty sends the prompt alone)
             try:
-                _ms = float(t.get("lora_strength", 1.0))
+                _ms = float(t.get("lora_strength", MOSS_MOOD_STRENGTH))
             except (TypeError, ValueError):
-                _ms = 1.0
+                _ms = MOSS_MOOD_STRENGTH
             tabs[name]["lora"] = str(t["lora"] if t.get("lora") is not None else MOSS_MOOD_LORA).strip()
             tabs[name]["lora_strength"] = max(0.0, min(2.0, _ms))
             tabs[name]["lead"] = str(t["lead"] if t.get("lead") is not None else MOSS_MOOD_LEAD)
