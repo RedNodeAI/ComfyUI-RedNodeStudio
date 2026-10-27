@@ -360,6 +360,8 @@ def _pick_file(version):
 _ARCH_BY_META = [
     # the lightx2v H3 Turbo files say "Comfy-Org/MiniMax-H3 ..." in base_model
     ("minimax", "MiniMax H3"),
+    # ai-toolkit writes "moss_image", kohya-style trainers "MOSS-Image/lora"
+    ("moss", "MOSS-Image"),
     ("krea", "Krea 2"), ("zimage", "Z-Image"), ("z-image", "Z-Image"),
     ("flux", "Flux"), ("qwen", "Qwen"), ("wan", "WAN"), ("anima", "Anima"),
     ("sdxl", "SDXL"), ("xl_base", "SDXL"), ("sd_v1", "SD 1.5"), ("sd15", "SD 1.5"),
@@ -380,6 +382,9 @@ _ARCH_BY_KEYS = [
     # WAN video LoRAs share Krea 2's "diffusion_model.blocks." prefix, but WAN is a
     # dual-stream model with cross-attention; Krea 2's SingleStreamDiT has none.
     ("cross_attn", "WAN"),
+    # MOSS-Image shares Z-Image's "layers." prefix; its fused feed-forward is ffn_up_gate
+    (".proj.ffn_up_gate", "MOSS-Image"),
+    ("_proj_ffn_up_gate", "MOSS-Image"),
     ("diffusion_model.layers.", "Z-Image"),
     ("diffusion_model.blocks.", "Krea 2"),
     ("lora_unet_double_blocks", "Flux"),
@@ -393,7 +398,7 @@ _ARCH_BY_KEYS = [
 
 
 
-_ARCH_VERSION = 2      # 2: MiniMax H3 told apart from Krea 2 (2026-10-07)
+_ARCH_VERSION = 3      # 2: MiniMax H3 told apart from Krea 2 (2026-10-07); 3: MOSS-Image (2026-10-27)
 
 
 def _safetensors_header(path, max_header=32 << 20):

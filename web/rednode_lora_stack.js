@@ -38,6 +38,7 @@ const NEW_FOR = 24 * 3600;      // a LoRA counts as new for 24 h after it lands
 async function loraNames() {
   if (namesCache) return namesCache;
   namesPending = namesPending || (async () => {
+    let failed = false;
     for (const [ep, pick] of [
       ["LoraLoaderModelOnly", (i) => comboOptions(i?.LoraLoaderModelOnly?.input?.required?.lora_name)],
       ["LoraLoader", (i) => comboOptions(i?.LoraLoader?.input?.required?.lora_name)],
@@ -46,10 +47,10 @@ async function loraNames() {
         const r = await api.fetchApi(`/object_info/${ep}`);
         const opts = pick(await r.json());
         if (Array.isArray(opts) && opts.length) return [NO_LORA, ...opts];
-      } catch (e) { /* try next */ }
+      } catch (e) { failed = true; /* try next */ }
     }
-    return [NO_LORA];
-  })().then((v) => { namesCache = v; namesPending = null; return v; });
+    return failed ? null : [NO_LORA];
+  })().then((v) => { namesCache = v; namesPending = null; return v || [NO_LORA]; });
   return namesPending;
 }
 
@@ -62,8 +63,18 @@ async function loraTypes(refresh = false) {
     kindsCache = d.kinds || [];
     timesCache = d.times || {};
     serverNow = d.now || Date.now() / 1000;
-  } catch (e) { typesCache = {}; kindsCache = []; }
+  } catch (e) { typesCache = null; kindsCache = []; return {}; }
   return typesCache;
+}
+
+// names and base-model types, then a redraw; a pull that failed while ComfyUI was still starting
+// is tried again after a short pause, so the list fills without pressing R
+function loadLists(node, tries = 3) {
+  Promise.all([loraNames(), loraTypes()]).then(([names]) => {
+    node._rnNames = names;
+    render(node);
+    if ((!namesCache || !typesCache) && tries > 0) setTimeout(() => loadLists(node, tries - 1), 2000);
+  });
 }
 
 const css = document.createElement("style");
@@ -1778,8 +1789,7 @@ export function buildLoraPanel(node, container) {
   list.style.cssText = "display:flex;flex-direction:column;gap:5px";
   container.append(top, list, head);
   node._rnListEl = list;
-  loraNames().then((names) => { node._rnNames = names; render(node); });
-  loraTypes();
+  loadLists(node);
   render(node);
 }
 
@@ -1847,8 +1857,7 @@ function build(node) {
     };
   }
 
-  loraNames().then((names) => { node._rnNames = names; render(node); });
-  loraTypes();
+  loadLists(node);
   render(node);
 }
 

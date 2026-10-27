@@ -1628,9 +1628,9 @@ const MOSS_MOOD_LEAD = "In the look of {images}: ";
 const MOSS_MOOD_STRENGTH = 0.4;
 // the style toggles (workspace.py MOSS_STYLES): a LoRA, its strength and the words put before the prompt
 const MOSS_STYLES = {
-  realism: { label: "Realism", lora: "HHH-3 RealsimSlider -V1", strength: 1.5,
+  realism: { label: "Realism", lora: "MMH3-RealismSlider-V1.safetensors", hash: "caf4d7f9f03cfe19", strength: 1.5,
              words: "A very high resolution colour photograph. Every surface holds fine micro-detail, the tonal range runs from open shadow to held highlight without clipping, geometry is perfectly undistorted, colour is natural and neutral." },
-  anime: { label: "Anime", lora: "Flat_Anime_Moss", strength: 1, words: "anime style, clean lines, flat colors, sharp details, cel shaded," },
+  anime: { label: "Anime", lora: "Flat_Anime_Moss-Image-.safetensors", hash: "82eac0b7b048d7f4", strength: 1, words: "anime style, clean lines, flat colors, sharp details, cel shaded," },
 };
 // the quick settings: Look Strength and Hold Until pairs from the field tests
 const MOSS_MOOD_QUICK = [
@@ -1813,6 +1813,7 @@ export function readCfg(node) {
         const s = t.styles[k] && typeof t.styles[k] === "object" ? t.styles[k] : (t.styles[k] = {});
         if (typeof s.on !== "boolean") s.on = false;
         if (typeof s.lora !== "string") s.lora = d.lora;
+        if (typeof s.hash !== "string") s.hash = s.lora === d.lora ? d.hash : "";
         if (!Number.isFinite(+s.strength)) s.strength = d.strength;
         if (typeof s.words !== "string") s.words = d.words;
       }
@@ -18887,6 +18888,7 @@ function mossMoodTabs(node, body) {
     body.appendChild(note);
   }
   galleryBody(node, body, "moss_mood", IMAGE_TABS.moss_mood, { multi: true, layout: "tabs" });
+  if (!MODEL_LISTS) fetchModelLists().then(() => render(node));
 
   // the roles, their dials, your own words, what is sent; the LoRA files and layout in a fold: one card
   const card = document.createElement("div");
@@ -18920,6 +18922,13 @@ function mossMoodTabs(node, body) {
   // the style toggles, one at a time: a LoRA and words before the prompt (set in the fold below)
   for (const [k, d] of Object.entries(MOSS_STYLES)) {
     const s = t.styles[k];
+    // a LoRA saved by bare name or kept in a subfolder shows as the list has it
+    const list = MODEL_LISTS?.loras || [];
+    if (s.lora && list.length && !list.includes(s.lora)) {
+      const bare = (f) => String(f).split(/[\\/]/).pop().replace(/\.safetensors$/i, "").toLowerCase();
+      const hit = list.find((f) => bare(f) === bare(s.lora));
+      if (hit) s.lora = hit;
+    }
     const b = document.createElement("button");
     b.className = "rn-ws-btn" + (s.on ? " on" : "");
     b.style.cssText = "width:auto;padding:4px 14px" + (k === "realism" ? ";margin-left:18px" : "");
@@ -19066,7 +19075,11 @@ function mossMoodTabs(node, body) {
       i.dataset.choice = choice;
       i.value = obj[key] || "";
       i.placeholder = "None";
-      makePicker(i, () => MODEL_LISTS?.loras || [], (v) => { obj[key] = v || ""; writeCfg(node); render(node); },
+      makePicker(i, () => MODEL_LISTS?.loras || [], (v) => {
+        obj[key] = v || "";
+        if ("hash" in obj) obj.hash = "";
+        writeCfg(node); render(node);
+      },
                  { current: () => obj[key] || "", emptyLabel: "none", recent: "loras" });
       r.append(l, i);
       card.appendChild(r);

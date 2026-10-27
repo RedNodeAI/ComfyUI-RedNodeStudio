@@ -56,25 +56,62 @@ def _split(images):
     return [_cap(images[i:i + 1]) for i in range(images.shape[0])]
 
 
-def find_lora(name):
-    """A LoRA by the name the loader list shows, or by its bare name with no folder or extension. '' when absent."""
+_HEAD_HASHES = {}   # path -> (size:mtime, fingerprint), so a second lookup reads nothing
+
+
+def header_hash(path):
+    """A LoRA's fingerprint: the first 16 hex of the sha256 of its safetensors header. It reads the header only and
+    survives a rename or a move."""
+    import hashlib
+    import os
+    st = os.stat(path)
+    sig = "%d:%d" % (st.st_size, int(st.st_mtime))
+    hit = _HEAD_HASHES.get(path)
+    if hit and hit[0] == sig:
+        return hit[1]
+    with open(path, "rb") as f:
+        n = int.from_bytes(f.read(8), "little")
+        h = hashlib.sha256(f.read(n)).hexdigest()[:16] if 0 < n < (32 << 20) else ""
+    _HEAD_HASHES[path] = (sig, h)
+    return h
+
+
+def find_lora(name, fingerprint=""):
+    """A LoRA by the name the loader list shows, by its bare name with no folder or extension, else by its header
+    fingerprint (a renamed or moved file). '' when absent."""
     import os
     import folder_paths
     name = str(name or "").strip()
-    if not name or name == NONE:
+    if name == NONE:
+        name = ""
+    if not name and not fingerprint:
         return ""
     files = folder_paths.get_filename_list("loras")
     if name in files:
         return name
     bare = lambda f: os.path.splitext(os.path.basename(f.replace("\\", "/")))[0].lower()
-    return next((f for f in files if bare(f) == bare(name)), "")
+    if name:
+        hit = next((f for f in files if bare(f) == bare(name)), "")
+        if hit:
+            return hit
+    if fingerprint:
+        for f in files:
+            if not f.lower().endswith(".safetensors"):
+                continue
+            try:
+                path = folder_paths.get_full_path("loras", f)
+                if path and header_hash(path) == fingerprint:
+                    return f
+            except OSError:
+                continue
+    return ""
 
 
-def _style(model, name, strength, used, who):
+def _style(model, name, strength, used, who, fingerprint=""):
     """The style LoRA on the model, when one is named and found."""
-    if model is None or not str(name or "").strip() or strength <= 0:
+    if model is None or not (str(name or "").strip() or fingerprint) or strength <= 0:
         return model
-    found = find_lora(name)
+    found = find_lora(name, fingerprint)
     if not found:
         print("[%s] style LoRA %r is not in the loras folder; the style words still go" % (who, name), flush=True)
         return model
@@ -95,7 +132,7 @@ def compose(role, prompt, instructions=""):
 def moss_build(model, clip, vae, prompt, subjects, looks, look_lora=NONE, look_strength=1.0, content_lora=NONE,
                content_strength=1.0, hold_until=1.0, layout="ai-toolkit", negative="", lead="",
                who="RedNode MOSS Moodboard", instructions="", use_look=True, use_content=True,
-               style_lora="", style_strength=1.0, style_words=""):
+               style_lora="", style_strength=1.0, style_words="", style_hash=""):
     """The node and the Workspace tab share this. subjects / looks are lists of single pictures; the subject is
     Picture 1, the looks follow, four in all. use_look / use_content switch a role off with its pictures still
     connected. Returns (model, positive, negative, text). A model of None skips the LoRAs (the caller has no
@@ -113,7 +150,7 @@ def moss_build(model, clip, vae, prompt, subjects, looks, look_lora=NONE, look_s
     neg_text = str(negative or "")
     if not refs:
         used = []
-        model = _style(model, style_lora, style_strength, used, who)
+        model = _style(model, style_lora, style_strength, used, who, style_hash)
         print("[%s] no pictures: a plain text encode; %s" % (who, ", ".join(used) or "no LoRA"), flush=True)
         return (model, plain_encode(clip, text), plain_encode(clip, neg_text), text)
 
@@ -135,7 +172,7 @@ def moss_build(model, clip, vae, prompt, subjects, looks, look_lora=NONE, look_s
         if look and look_lora and look_lora != NONE and look_strength > 0:
             model = _pass_lora(model, look_lora, look_strength)
             used.append("%s at %.2f" % (look_lora, look_strength))
-        model = _style(model, style_lora, style_strength, used, who)
+        model = _style(model, style_lora, style_strength, used, who, style_hash)
     print("[%s] %d subject, %d moodboard picture(s); %s; hold until %.2f; lead %r"
           % (who, len(subj), len(look), ", ".join(used) or "no LoRA", hold_until, text[:80]), flush=True)
     return (model, positive, negative_c, text)
