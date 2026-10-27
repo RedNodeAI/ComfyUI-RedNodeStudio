@@ -1,7 +1,7 @@
 import * as _appmod from "../../scripts/app.js";
 const { app } = _appmod;
 import { api } from "../../scripts/api.js";
-import { writeCfg, render, setupProblems, packInstalled,
+import { writeCfg, render, postFinishedPicture, setupProblems, packInstalled,
          i2iBatchOpts } from "./rednode_workspace.js";
 import { batchState, runBatch, sourceView } from "./rednode_ws_batch.js";
 import { EXTRA_PACKS, packLink, EDITOR_SUB_IDS } from "./rednode_ws_tables.js";
@@ -1379,7 +1379,8 @@ function runPage(node, body) {
     if (!S.final || !entry) return;
     reviewMenu(reviewHost(node), entry, at, e, S.finalIdx,
                { compact: true, fullscreen: showBig, onSaved: () => { forgetSaved(S); refreshAll(); },
-                 stage: SAVE_STAGE[node._rnRunShownStage || "after"] });
+                 stage: SAVE_STAGE[node._rnRunShownStage || "after"],
+                 postNow: (f) => postFinishedPicture(node, { ...f }) });
   });
   // S keeps the run on show, or puts it back with the drafts
   node._rnKeepChanged = () => { SAVED.clear(); refreshAll(); };
@@ -1877,7 +1878,8 @@ function refresh(view) {
         e.preventDefault();
         e.stopPropagation();
         reviewMenu(reviewHost(node), hist[at], at, e, sheet.finalIdx || 0,
-                   { compact: true, onSaved: () => { forgetSaved(sheet); refreshAll(); } });
+                   { compact: true, onSaved: () => { forgetSaved(sheet); refreshAll(); },
+                     postNow: (f) => postFinishedPicture(node, { ...f }) });
       });
       b.title = "Click to show this run. Right-click for open in a new tab, rerun and more. "
               + "S keeps it.";

@@ -3165,6 +3165,30 @@ export async function runPaintFinal(node, r, withPost) {
   }
 }
 
+/** The run page's Run Post On This Picture: the current Post settings on a finished picture, even with Post off
+ *  for the run. Saved as a keeper; the pass is a run of its own, so the run page shows its picture. The picture
+ *  itself was already filed by its run, so no Before Post copy is made here. */
+export async function postFinishedPicture(node, r) {
+  if (!node || !r) return;
+  if (node._rnFinalBusy) throw new Error("a Post pass is already running");
+  const post = node._rnCfg?.post || {};
+  if (!Object.values(post).some((v) => v && typeof v === "object" && v.on)) {
+    throw new Error("no Post effect is switched on; set one up on the Post tab first");
+  }
+  const id = `post_now_${Date.now()}_${Math.floor(Math.random() * 1000000)}`;
+  node._rnFinalBusy = true;
+  node._rnFinalFailed = false;
+  node._rnFinalStatus = "Post processing this picture…";
+  notifySavePending(id, "start", "Post processing this picture…");
+  try {
+    await queuePostProcessedKeeper(node, r, id);
+  } catch (e) {
+    notifySavePending(id, "error", e.message);
+    settlePaintFinal(node, `Post failed: ${e.message}`, true);
+    throw e;
+  }
+}
+
 /** Run one image through the standalone caption route. Gallery thumbnails and Paint
  *  results share this path so the server's 409 and the panel's busy state cannot drift. */
 async function runStandaloneAutoPrompt(node, tabName, entry, { keepTab = false, mode = "" } = {}) {

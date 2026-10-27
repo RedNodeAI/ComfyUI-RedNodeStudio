@@ -671,6 +671,12 @@ export function openMenu(node, entry, index, ev, slot = 0, opts = {}) {
       mk("Rerun, new seed", async () => {
         await queuePrompt(await workspaceSeeds(reseed(await fetchPrompt(entry.prompt)), entry.prompt, true));
       }, { disabled: noPrompt, why: noPrompt ? "this entry predates prompt tracking" : "same prompt, every seed re-rolled" }));
+    // the run page: the current Post settings on this picture, even when Post was off for the run
+    if (opts.postNow) {
+      m.append(sep(), mk("Run Post On This Picture", () => opts.postNow(f), {
+        why: "Runs the Post tab's current settings on this picture and saves the result, even with Post off.",
+      }));
+    }
   } else m.append(
     note,
     mk("Copy image", () => copyImage(f)),
