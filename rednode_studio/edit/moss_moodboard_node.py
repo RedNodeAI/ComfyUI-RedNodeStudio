@@ -11,7 +11,7 @@ Registered from local/ while the MOSS Remake is pinned (see workspace.MOSS_MOOD_
 import torch
 
 MAX_REFS = 4          # the edit encoder reads four pictures at most
-REF_PX = 1024         # the long side a reference is sent at (the LoRAs trained at 1 MP)
+REF_PX = 1024         # the long side a reference is sent at by default (the LoRAs trained at 1 MP)
 LOOK_DEFAULT = "moss_remake_v1.safetensors"
 CONTENT_DEFAULT = "moss_content_v1_4200.safetensors"   # the Workspace's dormant subject role
 NONE = "None"
@@ -41,23 +41,25 @@ def role_lead(has_subject, n_look):
     return ""
 
 
-def _cap(im):
-    """One picture, RGB, its long side capped at REF_PX."""
+def _cap(im, px=REF_PX):
+    """One picture, RGB, its long side scaled to px either way, in steps of 16. Lower carries less of the picture's
+    detail across, higher more."""
     im = im[:, :, :, :3]
     h, w = int(im.shape[1]), int(im.shape[2])
-    scale = min(1.0, REF_PX / float(max(h, w)))
-    if scale < 1.0:
+    scale = float(px) / float(max(h, w))
+    nw, nh = max(16, int(round(w * scale / 16)) * 16), max(16, int(round(h * scale / 16)) * 16)
+    if (nw, nh) != (w, h):
         import comfy.utils
-        nw, nh = max(16, round(w * scale)), max(16, round(h * scale))
-        im = comfy.utils.common_upscale(im.movedim(-1, 1), nw, nh, "area", "disabled").movedim(1, -1)
+        im = comfy.utils.common_upscale(im.movedim(-1, 1), nw, nh, "area" if scale < 1 else "lanczos",
+                                        "disabled").movedim(1, -1).clamp(0, 1)
     return im
 
 
 def _split(images):
-    """An IMAGE batch as a list of single pictures, RGB, long side capped."""
+    """An IMAGE batch as a list of single pictures, RGB, at the size they came in (moss_build sizes them)."""
     if images is None:
         return []
-    return [_cap(images[i:i + 1]) for i in range(images.shape[0])]
+    return [images[i:i + 1, :, :, :3] for i in range(images.shape[0])]
 
 
 _HEAD_HASHES = {}   # path -> (size:mtime, fingerprint), so a second lookup reads nothing
@@ -136,7 +138,7 @@ def compose(role, prompt, instructions=""):
 def moss_build(model, clip, vae, prompt, subjects, looks, look_lora=NONE, look_strength=1.0, content_lora=NONE,
                content_strength=1.0, hold_until=1.0, layout="ai-toolkit", negative="", lead="",
                who="RedNode MOSS Remake", instructions="", use_look=True, use_content=True,
-               style_lora="", style_strength=1.0, style_words="", style_hash=""):
+               style_lora="", style_strength=1.0, style_words="", style_hash="", ref_px=REF_PX):
     """The node and the Workspace tab share this. subjects / looks are lists of single pictures; the subject is
     Picture 1, the looks follow, four in all. use_look / use_content switch a role off with its pictures still
     connected. Returns (model, positive, negative, text). A model of None skips the LoRAs (the caller has no
@@ -144,8 +146,8 @@ def moss_build(model, clip, vae, prompt, subjects, looks, look_lora=NONE, look_s
     if str(style_words or "").strip():
         prompt = (str(style_words).strip() + " " + str(prompt or "").strip()).strip()
     from ..workspace.workspace import moss_mood_encode, plain_encode
-    subj = [_cap(s) for s in (subjects or [])][:1] if use_content else []
-    look = [_cap(s) for s in (looks or [])][:MAX_REFS - len(subj)] if use_look else []
+    subj = [_cap(s, ref_px) for s in (subjects or [])][:1] if use_content else []
+    look = [_cap(s, ref_px) for s in (looks or [])][:MAX_REFS - len(subj)] if use_look else []
     refs = subj + look
     role = lead if str(lead or "").strip() else role_lead(bool(subj), len(look))
     # {images} in the prompt or instructions names the moodboard pictures
@@ -234,6 +236,10 @@ class RedNodeMossRemake:
                 "style_lora": (loras, {"default": NONE, "tooltip": "A MOSS style LoRA on top, optional."}),
                 "style_strength": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 5.0, "step": 0.05,
                                              "tooltip": "The style LoRA's strength."}),
+                "reference_size": ("INT", {"default": REF_PX, "min": 256, "max": 1536, "step": 32,
+                                           "tooltip": "The long side each picture is read at, scaled up or down. "
+                                                      "1024 is what the LoRA learned at; lower (about 736) carries "
+                                                      "less of the picture's detail across, higher carries more."}),
                 "megapixels": ("FLOAT", {"default": 1.0, "min": 0.25, "max": 4.0, "step": 0.05,
                                          "tooltip": "The canvas size. Its shape is picture 1's."}),
                 "image_to_image": ("BOOLEAN", {"default": False, "label_on": "On", "label_off": "Off",
@@ -272,7 +278,7 @@ class RedNodeMossRemake:
 
     def build(self, model, clip, vae, moodboard, prompt, quick, look_lora, look_strength, hold_until, style,
               style_lora, style_strength, megapixels, image_to_image, denoise, layout, instructions="",
-              style_words="", negative="", lead="", latent=None):
+              style_words="", negative="", lead="", latent=None, reference_size=REF_PX):
         from ..workspace.workspace import MOSS_STYLES
         if quick in QUICK:
             look_strength, hold_until = QUICK[quick]
@@ -281,7 +287,8 @@ class RedNodeMossRemake:
         model, positive, negative_c, text = moss_build(
             model, clip, vae, prompt, [], looks, look_lora, look_strength, NONE, 0.0, hold_until, layout, negative,
             lead, instructions=instructions, use_content=False,
-            style_lora="" if style_lora == NONE else style_lora, style_strength=style_strength, style_words=words)
+            style_lora="" if style_lora == NONE else style_lora, style_strength=style_strength, style_words=words,
+            ref_px=reference_size)
         first = looks[0] if looks else None
         batch = 1
         if latent is not None and latent.get("samples") is not None:

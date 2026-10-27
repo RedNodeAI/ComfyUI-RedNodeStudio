@@ -1269,6 +1269,11 @@ def parse_config(config_json):
             tabs[name]["hold_until"] = _f("hold_until", 0.05, 1.0, 1.0)
             # Match Ratio: the canvas takes the first moodboard picture's shape, the Latent tab keeps its size
             tabs[name]["match_ratio"] = bool(t.get("match_ratio", False))
+            # the long side each picture is read at, scaled either way (1024 is what the LoRA learned at)
+            try:
+                tabs[name]["ref_px"] = max(256, min(1536, int(t.get("ref_px", MOSS_MOOD_PX))))
+            except (TypeError, ValueError):
+                tabs[name]["ref_px"] = MOSS_MOOD_PX
             # Image To Image: the first picture is the canvas too, sampled at this denoise
             tabs[name]["i2i_on"] = bool(t.get("i2i_on", False))
             tabs[name]["i2i_denoise"] = _f("i2i_denoise", 0.05, 1.0, 0.8)
@@ -3866,7 +3871,7 @@ class RedNodeStudioWorkspace:
             else:
                 _mm_picks = list(_mm["sel"])[:MOSS_MOOD_REFS]
             if _mm_picks:
-                moss_refs = [load_image(_mm["images"][i], MOSS_MOOD_PX) for i in _mm_picks]
+                moss_refs = [load_image(_mm["images"][i], _mm.get("ref_px", MOSS_MOOD_PX)) for i in _mm_picks]
                 print("[RedNode Workspace] MOSS Remake: %d picture(s) as references: %s"
                       % (len(moss_refs), ", ".join(_mm["images"][i] for i in _mm_picks)), flush=True)
         if moss_refs and not _mm.get("look_on", True):
@@ -5210,7 +5215,8 @@ class RedNodeStudioWorkspace:
                         negative=(_prow or {}).get("negative", ""), lead=_lead, who="RedNode Workspace",
                         instructions=_mm.get("instructions", ""),
                         style_lora=_mst["lora"] if _mst else "", style_strength=_mst["strength"] if _mst else 0.0,
-                        style_words=_mst["words"] if _mst else "", style_hash=_mst.get("hash", "") if _mst else "")
+                        style_words=_mst["words"] if _mst else "", style_hash=_mst.get("hash", "") if _mst else "",
+                        ref_px=_mm.get("ref_px", MOSS_MOOD_PX))
                     _run.note("MOSS Remake: %s%d look picture(s)" % (
                         "subject + " if moss_subject else "", len(moss_refs)))
                 else:

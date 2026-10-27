@@ -1818,6 +1818,7 @@ export function readCfg(node) {
       if (typeof t.match_ratio !== "boolean") t.match_ratio = false;
       if (typeof t.i2i_on !== "boolean") t.i2i_on = false;
       if (!Number.isFinite(+t.batch_repeats)) t.batch_repeats = 1;
+      if (!Number.isFinite(+t.ref_px)) t.ref_px = 1024;
       if (!Number.isFinite(+t.i2i_denoise)) t.i2i_denoise = 0.8;
       if (!t.styles || typeof t.styles !== "object") t.styles = {};
       for (const k of Object.keys(MOSS_STYLES)) {
@@ -19060,7 +19061,7 @@ function mossMoodTabs(node, body) {
   }
 
   // the dials: the pack's dial row, a drag bar with its value beside it
-  const dial = (label, key, lo, hi, step, tip, choice, dim) => {
+  const dial = (label, key, lo, hi, step, tip, choice, dim, dec = 2) => {
     const r = document.createElement("div");
     r.className = "rn-ws-dial";
     r.title = tip;
@@ -19077,13 +19078,13 @@ function mossMoodTabs(node, body) {
     val.type = "number";
     val.className = "val";
     val.min = lo; val.max = hi; val.step = step;
-    val.value = Number(t[key]).toFixed(2);
+    val.value = Number(t[key]).toFixed(dec);
     const commit = (v) => {
       if (!Number.isFinite(v)) return;
       t[key] = Math.max(lo, Math.min(hi, v));
       writeCfg(node); render(node);
     };
-    rng.addEventListener("input", () => { val.value = Number(rng.value).toFixed(2); });
+    rng.addEventListener("input", () => { val.value = Number(rng.value).toFixed(dec); });
     rng.addEventListener("change", () => commit(parseFloat(rng.value)));
     val.addEventListener("change", () => commit(parseFloat(val.value)));
     r.append(l, rng, val);
@@ -19102,6 +19103,9 @@ function mossMoodTabs(node, body) {
   dial("Hold Until", "hold_until", 0.05, 1, 0.05,
        "When the pictures stop steering, as a share of the steps. 1.0 is all the way; lower lets your prompt "
        + "finish the picture freely.", "moss_mood_hold");
+  dial("Reference Size", "ref_px", 256, 1536, 32,
+       "The long side each picture is read at, scaled up or down. 1024 is what the LoRA learned at; lower (about "
+       + "736) carries less of the picture's detail across, higher carries more.", "moss_mood_ref_px", false, 0);
   dial("Denoise", "i2i_denoise", 0.05, 1, 0.05,
        "Image To Image: how much of picture 1 is redrawn. Lower keeps more of it; 0.8 is a good start.",
        "moss_mood_i2i_denoise", !t.i2i_on);
