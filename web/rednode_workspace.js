@@ -1634,9 +1634,9 @@ const MOSS_MOOD_STRENGTH = 0.4;
 const MOSS_MOOD_INSTRUCTIONS = "copy the content and subjects in {images}";   // workspace.py MOSS_MOOD_INSTRUCTIONS
 // the style toggles (workspace.py MOSS_STYLES): a LoRA, its strength and the words put before the prompt
 const MOSS_STYLES = {
-  realism: { label: "Realism", lora: "", hash: "", strength: 1,
+  realism: { label: "Realism", lora: "PornMaster_Moss_Realism_slider_V1.safetensors", hash: "17a2c3d4b43c3658", strength: 2,
              words: "A very high resolution colour photograph. Every surface holds fine micro-detail, the tonal range runs from open shadow to held highlight without clipping, geometry is perfectly undistorted, colour is natural and neutral." },
-  anime: { label: "Anime", lora: "Flat_Anime_Moss-Image-.safetensors", hash: "82eac0b7b048d7f4", strength: 1, words: "anime style, clean lines, flat colors, sharp details, cel shaded," },
+  anime: { label: "Anime", lora: "MeIoN_MOSS.safetensors", hash: "11020347d8adde25", strength: 1, words: "anime style, clean lines, flat colors, sharp details, cel shaded," },
 };
 // the quick settings: Look Strength and Hold Until pairs from the field tests
 const MOSS_MOOD_QUICK = [

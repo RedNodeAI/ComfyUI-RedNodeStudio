@@ -504,8 +504,8 @@ MOSS_CONTENT_ON = False   # the subject role (Content LoRA) is parked until it w
 # time. The LoRA is found by name (folder and extension may be left off), else by the fingerprint, so a renamed
 # or moved file is still picked up (moss_moodboard_node.find_lora)
 MOSS_STYLES = {
-    "realism": ("", "", 1.0, "A very high resolution colour photograph. Every surface holds fine micro-detail, the tonal range runs from open shadow to held highlight without clipping, geometry is perfectly undistorted, colour is natural and neutral."),
-    "anime": ("Flat_Anime_Moss-Image-.safetensors", "82eac0b7b048d7f4", 1.0, "anime style, clean lines, flat colors, sharp details, cel shaded,"),
+    "realism": ("PornMaster_Moss_Realism_slider_V1.safetensors", "17a2c3d4b43c3658", 2.0, "A very high resolution colour photograph. Every surface holds fine micro-detail, the tonal range runs from open shadow to held highlight without clipping, geometry is perfectly undistorted, colour is natural and neutral."),
+    "anime": ("MeIoN_MOSS.safetensors", "11020347d8adde25", 1.0, "anime style, clean lines, flat colors, sharp details, cel shaded,"),
 }
 def ratio_canvas(w, h, pw, ph):
     """The canvas w x h reshaped to a picture's pw x ph ratio at the same pixel count, in steps of 16."""
