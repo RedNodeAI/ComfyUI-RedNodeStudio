@@ -1628,7 +1628,7 @@ const MOSS_MOOD_LEAD = "In the look of {images}: ";
 const MOSS_MOOD_STRENGTH = 0.4;
 // the style toggles (workspace.py MOSS_STYLES): a LoRA, its strength and the words put before the prompt
 const MOSS_STYLES = {
-  realism: { label: "Realism", lora: "MMH3-RealismSlider-V1.safetensors", hash: "caf4d7f9f03cfe19", strength: 1.5,
+  realism: { label: "Realism", lora: "", hash: "", strength: 1,
              words: "A very high resolution colour photograph. Every surface holds fine micro-detail, the tonal range runs from open shadow to held highlight without clipping, geometry is perfectly undistorted, colour is natural and neutral." },
   anime: { label: "Anime", lora: "Flat_Anime_Moss-Image-.safetensors", hash: "82eac0b7b048d7f4", strength: 1, words: "anime style, clean lines, flat colors, sharp details, cel shaded," },
 };
@@ -1810,7 +1810,8 @@ export function readCfg(node) {
       if (!Number.isFinite(+t.hold_until)) t.hold_until = 1;
       if (typeof t.match_ratio !== "boolean") t.match_ratio = false;
       if (!t.styles || typeof t.styles !== "object") t.styles = {};
-      for (const [k, d] of Object.entries(MOSS_STYLES)) {
+      for (const k of Object.keys(MOSS_STYLES)) {
+        const d = mossStyleDefault(k);
         const s = t.styles[k] && typeof t.styles[k] === "object" ? t.styles[k] : (t.styles[k] = {});
         if (typeof s.on !== "boolean") s.on = false;
         if (typeof s.lora !== "string") s.lora = d.lora;
@@ -19134,12 +19135,12 @@ function mossMoodTabs(node, body) {
       v.type = "number";
       v.className = "rn-ws-filebox";
       v.style.cssText = "flex:none;width:80px";
-      v.min = 0; v.max = 3; v.step = 0.05;
+      v.min = 0; v.max = 5; v.step = 0.05;
       v.value = Number(s.strength).toFixed(2);
       v.dataset.choice = `moss_mood_style_${k}_strength`;
       v.addEventListener("change", () => {
         const n = parseFloat(v.value);
-        if (Number.isFinite(n)) { s.strength = Math.max(0, Math.min(3, n)); writeCfg(node); render(node); }
+        if (Number.isFinite(n)) { s.strength = Math.max(0, Math.min(5, n)); writeCfg(node); render(node); }
       });
       r.append(l, v);
       card.appendChild(r);
@@ -19194,6 +19195,10 @@ function mossRatioCanvas(w, h, pw, ph) {
   const area = w * h, ar = pw / Math.max(1, ph);
   const clamp = (v) => Math.max(256, Math.min(4096, Math.round(v / 16) * 16));
   return [clamp(Math.sqrt(area * ar)), clamp(Math.sqrt(area / ar))];
+}
+// a style's defaults; a personal install may name its own LoRAs (window.rnMossStyles, set by a local file)
+function mossStyleDefault(k) {
+  return { ...MOSS_STYLES[k], ...(globalThis.window?.rnMossStyles?.[k] || {}) };
 }
 function mossStyleKey(t) {
   return Object.keys(MOSS_STYLES).find((k) => t.styles?.[k]?.on) || "";

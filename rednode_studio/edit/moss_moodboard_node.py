@@ -235,7 +235,7 @@ class RedNodeMossMoodboard:
                                                        "scarf', 'warmer light'."}),
                 "style_lora": (loras, {"default": NONE,
                                        "tooltip": "A style LoRA on top, for example a realism or flat anime one."}),
-                "style_strength": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 3.0, "step": 0.05,
+                "style_strength": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 5.0, "step": 0.05,
                                              "tooltip": "The style LoRA's strength."}),
                 "style_words": ("STRING", {"multiline": True, "default": "",
                                            "tooltip": "Style words put before the prompt, for example 'anime style, "

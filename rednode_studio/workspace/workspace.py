@@ -503,7 +503,7 @@ MOSS_CONTENT_LORA = "moss_content_v1_4200.safetensors"
 # time. The LoRA is found by name (folder and extension may be left off), else by the fingerprint, so a renamed
 # or moved file is still picked up (moss_moodboard_node.find_lora)
 MOSS_STYLES = {
-    "realism": ("MMH3-RealismSlider-V1.safetensors", "caf4d7f9f03cfe19", 1.5, "A very high resolution colour photograph. Every surface holds fine micro-detail, the tonal range runs from open shadow to held highlight without clipping, geometry is perfectly undistorted, colour is natural and neutral."),
+    "realism": ("", "", 1.0, "A very high resolution colour photograph. Every surface holds fine micro-detail, the tonal range runs from open shadow to held highlight without clipping, geometry is perfectly undistorted, colour is natural and neutral."),
     "anime": ("Flat_Anime_Moss-Image-.safetensors", "82eac0b7b048d7f4", 1.0, "anime style, clean lines, flat colors, sharp details, cel shaded,"),
 }
 def ratio_canvas(w, h, pw, ph):
@@ -1272,7 +1272,7 @@ def parse_config(config_json):
             for _k, (_sl, _sh, _ss, _sw) in MOSS_STYLES.items():
                 _s = _sty.get(_k) if isinstance(_sty.get(_k), dict) else {}
                 try:
-                    _sv = max(0.0, min(3.0, float(_s.get("strength", _ss))))
+                    _sv = max(0.0, min(5.0, float(_s.get("strength", _ss))))
                 except (TypeError, ValueError):
                     _sv = _ss
                 tabs[name]["styles"][_k] = {"on": bool(_s.get("on", False)),
