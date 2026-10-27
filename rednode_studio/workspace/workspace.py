@@ -499,6 +499,12 @@ MOSS_MOOD_LORA = "moss_mood_v1_5000.safetensors"   # our look LoRA (hub projects
 # our content LoRA: named here, it turns the subject role on (the Subject tab's picture becomes Picture 1);
 # empty, the tab carries the look only. The tab starts empty: the name is the switch.
 MOSS_CONTENT_LORA = "moss_content_v1_4200.safetensors"
+# the style toggles: a LoRA, its strength and the words put before the prompt; one at a time. A LoRA is named
+# as the loader list shows it (folder and extension may be left off)
+MOSS_STYLES = {
+    "realism": ("HHH-3 RealsimSlider -V1", 1.5, "A very high resolution colour photograph. Every surface holds fine micro-detail, the tonal range runs from open shadow to held highlight without clipping, geometry is perfectly undistorted, colour is natural and neutral."),
+    "anime": ("", 1.0, "anime style, clean lines, flat colors, sharp details, cel shaded,"),
+}
 MOSS_MOOD_STRENGTH = 0.4                          # the field-tested default: the picture remade, not traced
 MOSS_MOOD_LEAD = "In the look of {images}: "       # the role line it was trained with
 # core's edit layouts: which one a LoRA was trained with decides how its references reach the model. Ours and
@@ -1248,6 +1254,19 @@ def parse_config(config_json):
             tabs[name]["instructions"] = str(t.get("instructions") or "")
             # when the pictures stop steering, as a share of the steps (1.0 = all the way)
             tabs[name]["hold_until"] = _f("hold_until", 0.05, 1.0, 1.0)
+            # the style toggles, each with its LoRA, strength and words; the first one on is the one used
+            _sty = t.get("styles") if isinstance(t.get("styles"), dict) else {}
+            tabs[name]["styles"] = {}
+            for _k, (_sl, _ss, _sw) in MOSS_STYLES.items():
+                _s = _sty.get(_k) if isinstance(_sty.get(_k), dict) else {}
+                try:
+                    _sv = max(0.0, min(3.0, float(_s.get("strength", _ss))))
+                except (TypeError, ValueError):
+                    _sv = _ss
+                tabs[name]["styles"][_k] = {"on": bool(_s.get("on", False)),
+                                            "lora": str(_s["lora"] if _s.get("lora") is not None else _sl).strip(),
+                                            "strength": _sv,
+                                            "words": str(_s["words"] if _s.get("words") is not None else _sw)}
         if name == "subject":
             # THE OTHER PEOPLE, picked in order in the same gallery: person 2, 3 and on.
             # sel stays the main subject, so everything that reads it is unchanged.
@@ -5125,13 +5144,16 @@ class RedNodeStudioWorkspace:
                     # the role line is always the built one (the Look / Content toggles decide it); your own
                     # words ride the Instructions box. The old Lead field is read for old workflows only.
                     _lead = ""
+                    _mst = next((s for s in (_mm.get("styles") or {}).values() if s.get("on")), None)
                     model, positive, negative, _mm_text = moss_build(
                         model, _enc_clip, vae if vae is not None else rig_vae, (_prow or {}).get("text", ""),
                         moss_subject, moss_refs, look_lora=_mm["lora"], look_strength=_mm["lora_strength"],
                         content_lora=_mm.get("content_lora", ""), content_strength=_mm.get("content_strength", 1.0),
                         hold_until=_mm.get("hold_until", 1.0), layout=_mm.get("layout") or MOSS_MOOD_LAYOUT,
                         negative=(_prow or {}).get("negative", ""), lead=_lead, who="RedNode Workspace",
-                        instructions=_mm.get("instructions", ""))
+                        instructions=_mm.get("instructions", ""),
+                        style_lora=_mst["lora"] if _mst else "", style_strength=_mst["strength"] if _mst else 0.0,
+                        style_words=_mst["words"] if _mst else "")
                     _run.note("MOSS Moodboard: %s%d look picture(s)" % (
                         "subject + " if moss_subject else "", len(moss_refs)))
                 else:

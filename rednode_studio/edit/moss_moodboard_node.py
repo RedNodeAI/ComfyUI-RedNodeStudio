@@ -56,6 +56,33 @@ def _split(images):
     return [_cap(images[i:i + 1]) for i in range(images.shape[0])]
 
 
+def find_lora(name):
+    """A LoRA by the name the loader list shows, or by its bare name with no folder or extension. '' when absent."""
+    import os
+    import folder_paths
+    name = str(name or "").strip()
+    if not name or name == NONE:
+        return ""
+    files = folder_paths.get_filename_list("loras")
+    if name in files:
+        return name
+    bare = lambda f: os.path.splitext(os.path.basename(f.replace("\\", "/")))[0].lower()
+    return next((f for f in files if bare(f) == bare(name)), "")
+
+
+def _style(model, name, strength, used, who):
+    """The style LoRA on the model, when one is named and found."""
+    if model is None or not str(name or "").strip() or strength <= 0:
+        return model
+    found = find_lora(name)
+    if not found:
+        print("[%s] style LoRA %r is not in the loras folder; the style words still go" % (who, name), flush=True)
+        return model
+    from ..detailer.refine_pipeline import _pass_lora
+    used.append("%s at %.2f" % (found, strength))
+    return _pass_lora(model, found, strength)
+
+
 def compose(role, prompt, instructions=""):
     """What is sent: the role line, the prompt, then any instructions of your own."""
     body = str(prompt or "").strip()
@@ -67,11 +94,14 @@ def compose(role, prompt, instructions=""):
 
 def moss_build(model, clip, vae, prompt, subjects, looks, look_lora=NONE, look_strength=1.0, content_lora=NONE,
                content_strength=1.0, hold_until=1.0, layout="ai-toolkit", negative="", lead="",
-               who="RedNode MOSS Moodboard", instructions="", use_look=True, use_content=True):
+               who="RedNode MOSS Moodboard", instructions="", use_look=True, use_content=True,
+               style_lora="", style_strength=1.0, style_words=""):
     """The node and the Workspace tab share this. subjects / looks are lists of single pictures; the subject is
     Picture 1, the looks follow, four in all. use_look / use_content switch a role off with its pictures still
     connected. Returns (model, positive, negative, text). A model of None skips the LoRAs (the caller has no
-    model to patch)."""
+    model to patch). style_words go before the prompt and style_lora loads with them (the Realism / Anime toggles)."""
+    if str(style_words or "").strip():
+        prompt = (str(style_words).strip() + " " + str(prompt or "").strip()).strip()
     from ..workspace.workspace import moss_mood_encode, plain_encode
     subj = [_cap(s) for s in (subjects or [])][:1] if use_content else []
     look = [_cap(s) for s in (looks or [])][:MAX_REFS - len(subj)] if use_look else []
@@ -82,7 +112,9 @@ def moss_build(model, clip, vae, prompt, subjects, looks, look_lora=NONE, look_s
     text = compose(role, prompt, instructions).replace("{images}", names)
     neg_text = str(negative or "")
     if not refs:
-        print("[%s] no pictures: a plain text encode, no LoRA" % who, flush=True)
+        used = []
+        model = _style(model, style_lora, style_strength, used, who)
+        print("[%s] no pictures: a plain text encode; %s" % (who, ", ".join(used) or "no LoRA"), flush=True)
         return (model, plain_encode(clip, text), plain_encode(clip, neg_text), text)
 
     positive = moss_mood_encode(clip, vae, text, refs, layout=layout)
@@ -103,6 +135,7 @@ def moss_build(model, clip, vae, prompt, subjects, looks, look_lora=NONE, look_s
         if look and look_lora and look_lora != NONE and look_strength > 0:
             model = _pass_lora(model, look_lora, look_strength)
             used.append("%s at %.2f" % (look_lora, look_strength))
+        model = _style(model, style_lora, style_strength, used, who)
     print("[%s] %d subject, %d moodboard picture(s); %s; hold until %.2f; lead %r"
           % (who, len(subj), len(look), ", ".join(used) or "no LoRA", hold_until, text[:80]), flush=True)
     return (model, positive, negative_c, text)
@@ -163,6 +196,13 @@ class RedNodeMossMoodboard:
                 "instructions": ("STRING", {"multiline": True, "default": "",
                                             "tooltip": "Words of your own, sent after the prompt: 'keep her red "
                                                        "scarf', 'warmer light'."}),
+                "style_lora": (loras, {"default": NONE,
+                                       "tooltip": "A style LoRA on top, for example a realism or flat anime one."}),
+                "style_strength": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 3.0, "step": 0.05,
+                                             "tooltip": "The style LoRA's strength."}),
+                "style_words": ("STRING", {"multiline": True, "default": "",
+                                           "tooltip": "Style words put before the prompt, for example 'anime style, "
+                                                      "clean lines, flat colors, sharp details, cel shaded,'."}),
                 "negative": ("STRING", {"multiline": True, "default": "",
                                         "tooltip": "Leave empty for the trained negative: an empty prompt with the "
                                                    "same pictures."}),
@@ -179,10 +219,12 @@ class RedNodeMossMoodboard:
 
     def build(self, model, clip, vae, prompt, look_lora, look_strength, content_lora, content_strength,
               hold_until, layout, subject=None, moodboard=None, look=True, content=True, instructions="",
-              negative="", lead=""):
+              negative="", lead="", style_lora=NONE, style_strength=1.0, style_words=""):
         return moss_build(model, clip, vae, prompt, _split(subject), _split(moodboard), look_lora, look_strength,
                           content_lora, content_strength, hold_until, layout, negative, lead,
-                          instructions=instructions, use_look=look, use_content=content)
+                          instructions=instructions, use_look=look, use_content=content,
+                          style_lora="" if style_lora == NONE else style_lora, style_strength=style_strength,
+                          style_words=style_words)
 
 
 NODE_CLASS_MAPPINGS = {"RedNodeMossMoodboard": RedNodeMossMoodboard}

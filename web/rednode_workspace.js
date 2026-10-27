@@ -1626,6 +1626,12 @@ const MOSS_MOOD_LORA = "moss_mood_v1_5000.safetensors";
 const MOSS_CONTENT_LORA = "moss_content_v1_4200.safetensors";
 const MOSS_MOOD_LEAD = "In the look of {images}: ";
 const MOSS_MOOD_STRENGTH = 0.4;
+// the style toggles (workspace.py MOSS_STYLES): a LoRA, its strength and the words put before the prompt
+const MOSS_STYLES = {
+  realism: { label: "Realism", lora: "HHH-3 RealsimSlider -V1", strength: 1.5,
+             words: "A very high resolution colour photograph. Every surface holds fine micro-detail, the tonal range runs from open shadow to held highlight without clipping, geometry is perfectly undistorted, colour is natural and neutral." },
+  anime: { label: "Anime", lora: "", strength: 1, words: "anime style, clean lines, flat colors, sharp details, cel shaded," },
+};
 // the quick settings: Look Strength and Hold Until pairs from the field tests
 const MOSS_MOOD_QUICK = [
   ["Close Copy", 0.3, 1, "Look 0.30, Hold 1.00: a close copy of the pose and scene."],
@@ -1802,6 +1808,14 @@ export function readCfg(node) {
       if (typeof t.instructions !== "string") t.instructions = "";
       if (!Number.isFinite(+t.content_strength)) t.content_strength = 1;
       if (!Number.isFinite(+t.hold_until)) t.hold_until = 1;
+      if (!t.styles || typeof t.styles !== "object") t.styles = {};
+      for (const [k, d] of Object.entries(MOSS_STYLES)) {
+        const s = t.styles[k] && typeof t.styles[k] === "object" ? t.styles[k] : (t.styles[k] = {});
+        if (typeof s.on !== "boolean") s.on = false;
+        if (typeof s.lora !== "string") s.lora = d.lora;
+        if (!Number.isFinite(+s.strength)) s.strength = d.strength;
+        if (typeof s.words !== "string") s.words = d.words;
+      }
     }
     if (name === "editor_src") {
       t.on = true;                                         // the stages' switches decide
@@ -18848,6 +18862,7 @@ function mossMoodTabs(node, body) {
     `Batch: ${!t.on ? "Off" : t.random ? "Random" : `${n} of ${t.images.length} Image${t.images.length === 1 ? "" : "s"}`}`,
     `Look: ${t.look_on ? `On at ${Number(t.lora_strength).toFixed(2)}` : "Off"}`,
     `Content: ${t.content_on ? `On at ${Number(t.content_strength).toFixed(2)}` : "Off"}`,
+    `Style: ${MOSS_STYLES[mossStyleKey(t)]?.label || "None"}`,
   ]) {
     const c = document.createElement("span");
     c.className = "rn-ws-chip";
@@ -18902,6 +18917,24 @@ function mossMoodTabs(node, body) {
   roles.append(
     roleBtn("Look", "look_on", "moss_mood_role_look", "Carry the look of the pictures above."),
     roleBtn("Content", "content_on", "moss_mood_role_content", "Carry the Subject tab's picture into the scene."));
+  // the style toggles, one at a time: a LoRA and words before the prompt (set in the fold below)
+  for (const [k, d] of Object.entries(MOSS_STYLES)) {
+    const s = t.styles[k];
+    const b = document.createElement("button");
+    b.className = "rn-ws-btn" + (s.on ? " on" : "");
+    b.style.cssText = "width:auto;padding:4px 14px" + (k === "realism" ? ";margin-left:18px" : "");
+    b.textContent = d.label;
+    b.title = `${d.label} style: ${s.lora || "no LoRA set"} at ${Number(s.strength).toFixed(2)}, and its words before `
+            + "your prompt. Set them under LoRA Files And Layout.";
+    b.dataset.choice = "moss_mood_style_" + k;
+    b.onclick = () => {
+      const on = !s.on;
+      for (const o of Object.values(t.styles)) o.on = false;
+      s.on = on;
+      writeCfg(node); render(node);
+    };
+    roles.appendChild(b);
+  }
   card.appendChild(roles);
 
   // the quick settings: one click sets Look Strength and Hold Until; lit when both match
@@ -18986,7 +19019,9 @@ function mossMoodTabs(node, body) {
   const nLook = t.look_on ? Math.min(t.sel.length, MOSS_MOOD_REFS - (hasSubj ? 1 : 0)) : 0;
   const prow = (cfg.prompts?.rows || [])[cfg.prompts?.active] || (cfg.prompts?.rows || [])[0];
   const names = nLook ? mossNames(hasSubj ? 2 : 1, nLook) : hasSubj ? "Picture 1" : "the pictures";
-  const sent = mossCompose(mossRoleLead(hasSubj, nLook), String(prow?.text || "").trim(),
+  const styleWords = String(t.styles[mossStyleKey(t)]?.words || "").trim();
+  const sent = mossCompose(mossRoleLead(hasSubj, nLook),
+                           [styleWords, String(prow?.text || "").trim()].filter(Boolean).join(" "),
                            t.instructions || "").replace(/\{images\}/g, names);
   const sv = document.createElement("div");
   sv.className = "rn-ws-note";
@@ -18994,6 +19029,14 @@ function mossMoodTabs(node, body) {
   sv.style.cssText = "font-style:italic;opacity:.85";
   sv.textContent = "Sent: " + (sent.length > 220 ? sent.slice(0, 220) + "..." : sent);
   card.appendChild(sv);
+  if (mossStyleKey(t) && !t.styles[mossStyleKey(t)].lora) {
+    const sn = document.createElement("div");
+    sn.className = "rn-ws-note";
+    sn.dataset.choice = "moss_mood_style_nolora";
+    sn.textContent = `${MOSS_STYLES[mossStyleKey(t)].label}: no LoRA set, only its words go. Pick one under `
+                   + "LoRA Files And Layout.";
+    card.appendChild(sn);
+  }
 
   // the LoRA files and the layout: set once, so folded away; the fold remembers itself on the node
   const filesOpen = !!node.properties?.rn_moss_files_open;
@@ -19002,7 +19045,7 @@ function mossMoodTabs(node, body) {
   fh.dataset.choice = "moss_mood_files";
   fh.style.cssText = "width:auto;padding:3px 10px;font-size:11.5px;margin-top:6px;align-self:flex-start";
   fh.textContent = (filesOpen ? "▾ " : "▸ ") + "LoRA Files And Layout";
-  fh.title = "Which LoRA files carry the look and the content, and the edit layout they were trained with.";
+  fh.title = "Which LoRA files carry the look, the content and the styles, the style words, and the edit layout.";
   fh.onclick = () => {
     node.properties = node.properties || {};
     node.properties.rn_moss_files_open = !filesOpen;
@@ -19010,7 +19053,7 @@ function mossMoodTabs(node, body) {
   };
   card.appendChild(fh);
   if (filesOpen) {
-    const fileRow = (label, key, choice, tip) => {
+    const fileRow = (label, key, choice, tip, obj = t) => {
       const r = document.createElement("div");
       r.className = "rn-ws-filerow";
       r.title = tip;
@@ -19021,16 +19064,50 @@ function mossMoodTabs(node, body) {
       i.type = "text";
       i.className = "rn-ws-filebox";
       i.dataset.choice = choice;
-      i.value = t[key] || "";
+      i.value = obj[key] || "";
       i.placeholder = "None";
-      makePicker(i, () => MODEL_LISTS?.loras || [], (v) => { t[key] = v || ""; writeCfg(node); render(node); },
-                 { current: () => t[key] || "", emptyLabel: "none", recent: "loras" });
+      makePicker(i, () => MODEL_LISTS?.loras || [], (v) => { obj[key] = v || ""; writeCfg(node); render(node); },
+                 { current: () => obj[key] || "", emptyLabel: "none", recent: "loras" });
       r.append(l, i);
       card.appendChild(r);
     };
     fileRow("Look LoRA", "lora", "moss_mood_look", "The LoRA that carries the look. None sends the pictures alone.");
     fileRow("Content LoRA", "content_lora", "moss_mood_content",
             "The LoRA that carries the Subject tab's picture into the scene.");
+    // each style: its LoRA, strength and words
+    for (const [k, d] of Object.entries(MOSS_STYLES)) {
+      const s = t.styles[k];
+      fileRow(`${d.label} LoRA`, "lora", `moss_mood_style_${k}_lora`,
+              `The LoRA the ${d.label} toggle loads. A name without folder or extension is found anyway.`, s);
+      const r = document.createElement("div");
+      r.className = "rn-ws-row";
+      const l = document.createElement("span");
+      l.className = "rn-ws-note";
+      l.style.cssText = "flex:none;width:150px";
+      l.textContent = `${d.label} Strength`;
+      const v = document.createElement("input");
+      v.type = "number";
+      v.className = "rn-ws-filebox";
+      v.style.cssText = "flex:none;width:80px";
+      v.min = 0; v.max = 3; v.step = 0.05;
+      v.value = Number(s.strength).toFixed(2);
+      v.dataset.choice = `moss_mood_style_${k}_strength`;
+      v.addEventListener("change", () => {
+        const n = parseFloat(v.value);
+        if (Number.isFinite(n)) { s.strength = Math.max(0, Math.min(3, n)); writeCfg(node); render(node); }
+      });
+      r.append(l, v);
+      card.appendChild(r);
+      const w = document.createElement("textarea");
+      w.className = "rn-ws-vsp";
+      w.style.cssText = "min-height:38px";
+      w.dataset.choice = `moss_mood_style_${k}_words`;
+      w.value = s.words;
+      w.placeholder = `${d.label} words, put before your prompt`;
+      w.title = `${d.label} words, put before your prompt when the toggle is on.`;
+      w.addEventListener("change", () => { s.words = w.value; writeCfg(node); render(node); });
+      card.appendChild(w);
+    }
     const yRow = document.createElement("div");
     yRow.className = "rn-ws-row";
     const yl = document.createElement("span");
@@ -19066,6 +19143,9 @@ function mossRoleLead(hasSubject, nLook) {
   if (hasSubject) return "The subject of Picture 1: ";
   if (nLook) return `In the look of ${mossNames(1, nLook)}: `;
   return "";
+}
+function mossStyleKey(t) {
+  return Object.keys(MOSS_STYLES).find((k) => t.styles?.[k]?.on) || "";
 }
 function mossCompose(role, prompt, instructions) {
   let body = String(prompt || "").trim();
