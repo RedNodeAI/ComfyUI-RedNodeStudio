@@ -84,29 +84,37 @@ async function submit(prompt) {
 
 /** Add the folder pictures at `order` to the queue, each with its repeats, from the settings as they are now. */
 export async function queueAdd(node, key, spec, order) {
+  const st = batchState(node, key);
+  const n = await queueAddFiles(node, key, spec, order.map((i) => st.files[i]));
+  if (n) {
+    st.note = `Added ${n} run${n === 1 ? "" : "s"} to the queue: ${order.length} picture${order.length === 1 ? "" : "s"}`
+            + (n > order.length ? ` x ${n / order.length}` : "") + ". Change settings and add again to queue another batch.";
+    render(node);
+  }
+}
+/** The same for pictures named directly, a single picture included; how many runs were added. */
+export async function queueAddFiles(node, key, spec, files) {
   const q = Q(node, key);
   q.spec = spec;
   const why = spec.precheck?.(node);
-  if (why) { alert(why); return; }
-  if (!order.length) return;
-  const doubt = spec.confirm?.(node, order.length);
-  if (doubt && !confirm(doubt)) return;
-  const st = batchState(node, key);
+  if (why) { alert(why); return 0; }
+  if (!files.length) return 0;
+  const doubt = spec.confirm?.(node, files.length);
+  if (doubt && !confirm(doubt)) return 0;
   const reps = repeatsOf(node, spec);
   const base = await queueBase(node);
   let n = 0;
-  for (const i of order) {
+  for (const file of files) {
     for (let k = 0; k < reps; k++) {
-      const { prompt, seed } = spec.copy(node, base, st.files[i], k);
-      q.line.push({ qid: `q${Date.now().toString(36)}${(n++).toString(36)}`, file: st.files[i],
+      const { prompt, seed } = spec.copy(node, base, file, k);
+      q.line.push({ qid: `q${Date.now().toString(36)}${(n++).toString(36)}`, file,
                     rep: k + 1, reps, seed: seed ?? "", prompt, held: false });
     }
   }
   advanceSeeds(base.pruned, Object.keys(base.pruned));
-  st.note = `Added ${n} run${n === 1 ? "" : "s"} to the queue: ${order.length} picture${order.length === 1 ? "" : "s"}`
-          + (reps > 1 ? ` x ${reps}` : "") + ". Change settings and add again to queue another batch.";
   render(node);
   queueAdvance(node, key);
+  return n;
 }
 
 // the picture a finished run made, as the run page ranks them: a saved copy, then a preview, then the kept result

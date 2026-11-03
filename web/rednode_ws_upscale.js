@@ -7,7 +7,8 @@ import { writeCfg, render, adoptPaintSource, adoptResult, paintDropZone,
          openPaintViewer, registerUpscaleRun, openStagePage } from "./rednode_workspace.js";
 import { batchState, afterRow,
          sourceSwitch } from "./rednode_ws_batch.js";
-import { queueBatchBox, queuePage, queueView, queueCopyConfig } from "./rednode_ws_queue.js";
+import { queueBatchBox, queuePage, queueView, queueCopyConfig, queueAddFiles,
+         queueCount } from "./rednode_ws_queue.js";
 import { runStageRows } from "./rednode_ws_run.js";
 
 // The Upscale tab: one upscale pass on one picture, nothing else.
@@ -199,6 +200,26 @@ const upscaleQueueSpec = {
   copy: (node, base, file) => queueCopyConfig(base, (c) => { upscaleStamp(c, { source: file }); return { seed: "" }; }),
   onSubmit: (node, pid, item) => upscaleClaim(node, pid, item.file),
 };
+
+// Add To Queue under Run this Image: the one picture as a queued run, with the settings as they are now
+function queueOneButton(node, status, file, choice) {
+  const b = el("button", "rn-ws-btn", "Add To Queue");
+  b.dataset.choice = choice;
+  b.style.cssText = "width:auto;padding:4px 18px";
+  b.disabled = !file;
+  b.title = "Put this picture on the Queue with the settings as they are now. It runs when the runs before it "
+          + "have ended; the Queue view lists it.";
+  b.onclick = async () => {
+    if (!file) return;
+    try {
+      const n = await queueAddFiles(node, "upscale", upscaleQueueSpec, [file]);
+      if (n) status.textContent = `Added to the Queue (${queueCount(node, "upscale")} in it)`;
+    } catch (e) {
+      alert(`Add To Queue failed: ${e.message}`);
+    }
+  };
+  return b;
+}
 
 async function queueUpscale(node, say, over, quiet, top) {
   const { output } = await app.graphToPrompt();
@@ -437,7 +458,7 @@ export function upscaleBody(node, body) {
     col.append(nm, open);
     const runBox = el("div");
     runBox.style.cssText = "margin-left:auto;display:flex;flex-direction:column;gap:6px;"
-                         + "align-items:flex-end;flex:none";
+                         + "align-items:stretch;flex:none";
     const go = el("button", "rn-ws-btn", "Run this Image");
     go.dataset.choice = "upscale_editor_run";
     go.style.cssText = "width:auto;padding:6px 18px;font-weight:600;"
@@ -447,7 +468,7 @@ export function upscaleBody(node, body) {
     const status = el("span", "hint", "");
     status.style.cssText = "font-size:11px;text-align:right";
     go.onclick = () => upscaleGenerate(node, status, pickName);
-    runBox.append(go, status);
+    runBox.append(go, queueOneButton(node, status, pickName, "upscale_editor_queue"), status);
     eLine.append(thumb, col, runBox);
   }
 
@@ -567,7 +588,7 @@ export function upscaleBody(node, body) {
     // the difference is visible rather than remembered.
     const runBox = el("div");
     runBox.style.cssText = "margin-left:auto;display:flex;flex-direction:column;gap:6px;"
-                         + "align-items:flex-end;flex:none";
+                         + "align-items:stretch;flex:none";
     const go = el("button", "rn-ws-btn", "Run this Image");
     go.style.cssText = "width:auto;padding:6px 18px;font-weight:600;"
                      + "background:#2b3a4d;color:#cfe6ff;border-color:#3d5570";
@@ -576,8 +597,7 @@ export function upscaleBody(node, body) {
     const status = el("span", "hint", "");
     status.style.cssText = "font-size:11px;text-align:right";
     go.onclick = () => upscaleGenerate(node, status);
-    runBox.appendChild(go);
-  
+    runBox.append(go, queueOneButton(node, status, U.source, "upscale_single_queue"));
     runBox.appendChild(status);
     srcLine.appendChild(runBox);
   }

@@ -33,6 +33,8 @@ format matters: **version** then a date, notes below until the next bold line.
   Picture. Runs go to ComfyUI one at a time and can be reordered, held or removed, and each folder
   picture shows how often it has run and its earlier results. The Run page's folder button adds the
   Img2Img batch to its Queue.
+- Upscale: Add To Queue under Run this Image puts the one picture on the Queue, on the Single image
+  and Editor source views.
 - Models tab: MOSS-Image as a one-click family on Setup, its files found by name.
 - Sampler dials: Skip Layer Guidance as a rig dial; the MOSS-Image family sets it up on its own.
 - LoRA lists: a MOSS-Image filter.
