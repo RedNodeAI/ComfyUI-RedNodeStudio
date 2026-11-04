@@ -35,6 +35,8 @@ format matters: **version** then a date, notes below until the next bold line.
   Img2Img batch to its Queue.
 - Upscale: Add To Queue under Run this Image puts the one picture on the Queue, on the Single image
   and Editor source views.
+- Detailer: a MOSS Mood toggle on a pass. On a MOSS-Image rig the pass renders with the MOSS Remake
+  tab's selected pictures and settings, whether or not that tab is on, with the pass's own prompt.
 - Models tab: MOSS-Image as a one-click family on Setup, its files found by name.
 - Sampler dials: Skip Layer Guidance as a rig dial; the MOSS-Image family sets it up on its own.
 - LoRA lists: a MOSS-Image filter.

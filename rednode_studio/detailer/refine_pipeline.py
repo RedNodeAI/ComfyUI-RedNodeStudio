@@ -203,6 +203,8 @@ def parse_pipeline(config_json):
             "use_picture": bool(s.get("use_picture")),
             # MOSS edit: the layout the pass's edit LoRA was trained with (core's edit encoder names them); "" = off
             "edit": str(s.get("edit") or "")[:40],
+            # MOSS Mood: the MOSS Remake tab's pictures and settings ride this pass on a MOSS-Image rig
+            "use_moss_mood": bool(s.get("use_moss_mood")),
             # A LoRA only THIS pass loads, model side, on top of the stack (or
             # of the raw rig): the swap file lives here, never on the main
             # render. "" / "None" = nothing.
@@ -1247,6 +1249,29 @@ class RedNodeStudioDetailer:
                    "and put the post process after it.")
 
     @staticmethod
+    def _moss_mood(ws_cfg, model, clip, vae, text, negative):
+        """The MOSS Remake tab on one pass: (model, positive, negative, pictures used). Its selected pictures, Look
+        LoRA, Hold Until, style, instructions and Reference Size, whether or not the tab itself is on."""
+        from ..edit.moss_moodboard_node import moss_build
+        mm = (ws_cfg.get("tabs") or {}).get("moss_mood") or {}
+        imgs = mm.get("images") or []
+        sel = mm.get("sel") if isinstance(mm.get("sel"), list) else [mm.get("sel") or 0]
+        picks = [j for j in sel if isinstance(j, int) and 0 <= j < len(imgs)][:_ws.MOSS_MOOD_REFS]
+        if not picks:
+            raise ValueError("the MOSS Remake tab has no pictures selected")
+        px = mm.get("ref_px", _ws.MOSS_MOOD_PX)
+        refs = [_ws.load_image(imgs[j], px) for j in picks]
+        st = next((v for v in (mm.get("styles") or {}).values() if v.get("on")), None)
+        m, pos, neg, _txt = moss_build(
+            model, clip, vae, text, [], refs, look_lora=mm.get("lora") or _ws.MOSS_MOOD_LORA,
+            look_strength=mm.get("lora_strength", _ws.MOSS_MOOD_STRENGTH), hold_until=mm.get("hold_until", 1.0),
+            layout=mm.get("layout") or _ws.MOSS_MOOD_LAYOUT, negative=negative, who="RedNode Detailer",
+            instructions=mm.get("instructions", ""), use_content=False,
+            style_lora=st["lora"] if st else "", style_strength=st["strength"] if st else 0.0,
+            style_words=st["words"] if st else "", style_hash=st.get("hash", "") if st else "", ref_px=px)
+        return m, pos, neg, len(refs)
+
+    @staticmethod
     def _tab_tensor(ws_cfg, name, multi=False):
         """The tab's selected image(s) as a tensor, or None, never an error."""
         try:
@@ -1606,7 +1631,23 @@ class RedNodeStudioDetailer:
                 edit_fmt = ""
             # the Moodboard rides a MOSS edit pass as its extra references (image 2 onward); the other toggles stay Krea 2's
             moss_mood = bool(edit_fmt and rig_is_moss and s["use_moodboard"])
-            if refs_wanted and not rig_is_krea2 and not moss_mood:
+            # MOSS MOOD: the MOSS Remake tab's pictures through core's edit encoder and its Look LoRA on this pass's
+            # model, the same code as the tab and the node; the text is this pass's own
+            moss_look = None
+            if s["use_moss_mood"]:
+                if not rig_is_moss:
+                    _say("MOSS Mood is MOSS-Image conditioning and rig %r is not a MOSS-Image rig; it sits out"
+                         % (rig_name or "(active)"))
+                elif edit_fmt:
+                    _say("MOSS Mood and MOSS edit are both on; the edit wins on this pass")
+                else:
+                    try:
+                        model, _mp, _mn, _mk = self._moss_mood(ws_cfg, model, clip, vae, text, s["negative"])
+                        moss_look = (_mp, _mn)
+                        _say("MOSS Mood: %d picture(s) from the MOSS Remake tab" % _mk)
+                    except Exception as exc:
+                        _say("MOSS Mood failed, plain text instead: %s" % exc)
+            if refs_wanted and not rig_is_krea2 and not moss_mood and moss_look is None:
                 _say("references are Krea 2 conditioning and "
                      "rig %r is not a Krea 2 rig; encoding plain text"
                      % (rig_name or "(active)"))
@@ -1616,6 +1657,8 @@ class RedNodeStudioDetailer:
             use_picture = (s["use_picture"] and rig_is_krea2) or bool(edit_fmt)
 
             def _encode(picture=None):
+                if moss_look is not None:
+                    return moss_look
                 if edit_fmt and picture is not None:
                     try:
                         extra = self._tab_tensor(ws_cfg, "moodboard", multi=True) if moss_mood else None
@@ -1706,6 +1749,8 @@ class RedNodeStudioDetailer:
                                       sampler, scheduler, sr["denoise"]))
                     if edit_fmt:
                         line += ", MOSS edit (%s)%s" % (edit_fmt, ", the Moodboard as references" if moss_mood else "")
+                    elif moss_look is not None:
+                        line += ", MOSS Mood"
                     if abs(sr["scale"] - 1.0) >= 1e-3:
                         line += ", scale %.2f to %d x %d" % (
                             sr["scale"], out.shape[2], out.shape[1])

@@ -1495,7 +1495,7 @@ function buildPanel(node, hostEl = null) {
           + " \u00b7 denoise " + (s.denoise ?? (s.type === "detailer" ? 0.15 : 0.3))
           + ((s.scale ?? 1) !== 1 ? " \u00b7 scale " + s.scale : "")
           + (s.loras === false ? " \u00b7 raw" : (s.lora_set ? " \u00b7 " + s.lora_set : ""))
-          + ((s.use_subject || s.use_scene || s.use_moodboard || s.use_picture) ? " \u00b7 refs" : "")
+          + ((s.use_subject || s.use_scene || s.use_moodboard || s.use_picture || s.use_moss_mood) ? " \u00b7 refs" : "")
           + (s.edit ? " \u00b7 MOSS edit" : "")
           + (s.lora && s.lora !== "None" ? " \u00b7 " + s.lora.replace(/\.safetensors$/i, "") : "")
           + ((s.repeat || 1) > 1 ? " \u00b7 \u00d7" + s.repeat
@@ -2128,6 +2128,10 @@ function buildPanel(node, hostEl = null) {
               + "conditioning."),
           tog("Mood", "use_moodboard", false,
               "Krea 2 rigs only: the Moodboard batch styles this pass."),
+          tog("MOSS Mood", "use_moss_mood", false,
+              "MOSS-Image rigs only: this pass renders with the MOSS Remake tab's selected pictures and its "
+              + "settings (Look LoRA and strength, Hold Until, style, instructions, Reference Size), whether or "
+              + "not that tab is on. The prompt is this pass's own."),
           tog("Picture", "use_picture", false,
               "Krea 2 rigs only: the picture as it arrives (a detailer's crop) "
               + "rides this pass as the FIRST reference, the base image of a "
