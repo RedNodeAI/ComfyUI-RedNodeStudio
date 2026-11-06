@@ -2,7 +2,7 @@ import * as _appmod from "../../scripts/app.js";
 const { app } = _appmod;
 import { api } from "../../scripts/api.js";
 import { writeCfg, render, promptKeyFor, pruneToNode, advanceSeeds } from "./rednode_workspace.js";
-import { batchState, batchStrip, sourceView, waitForRun } from "./rednode_ws_batch.js";
+import { batchState, batchStrip, sourceView, waitForRun, liveState, liveNode } from "./rednode_ws_batch.js";
 
 // THE BATCH QUEUE, shared by every tab whose folder batch feeds it (MOSS Remake, Img2Img, Upscale). The folder adds
 // runs, each a snapshot of the prompt as it was when added (the folder picture put in by the tab's own copy, each
@@ -22,7 +22,7 @@ const HIST_KEEP = 8;
 const KEEP_DONE = 30;
 
 function Q(node, key) {
-  const all = node._rnQ ||= {};
+  const all = node._rnQ ||= liveState(node).q;     // shared with a rebuilt node (rednode_ws_batch.js)
   return all[key] ||= { line: [], now: null, done: [], spec: null };
 }
 export const queueLine = (node, key) => Q(node, key).line;
@@ -145,13 +145,15 @@ export function queueAdvance(node, key) {
     let ok = false, why = "";
     try {
       next.pid = await submit(next.prompt);
-      q.spec?.onSubmit?.(node, next.pid, next);
+      q.spec?.onSubmit?.(liveNode(node), next.pid, next);
       next.state = "Running";
-      if (showing(node, key)) render(node);
+      if (showing(liveNode(node), key)) render(liveNode(node));
       ({ ok, why } = await waitForRun(next.pid));
     } catch (e) {
       why = e?.message || String(e);
     }
+    // the workflow may have been switched away and back while this ran: the rebuilt node is the one to update
+    node = liveNode(node);
     const st = batchState(node, key);
     const i = st.files.indexOf(next.file);
     const rec = { file: next.file, rep: next.rep, reps: next.reps, seed: next.seed, ok, why, ts: Date.now() };

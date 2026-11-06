@@ -20,8 +20,32 @@ import { writeCfg, render } from "./rednode_workspace.js";
 
 export const IMAGE_RE = /\.(png|jpe?g|webp|bmp)$/i;
 
+// PAGE STATE THAT OUTLIVES THE NODE. Switching workflows rebuilds every node, so a folder and a queue kept on the
+// node object vanished while the queue went on running (2026-11-06). They live here instead, under an id saved
+// on the node, so the rebuilt node takes them back; a copy of the node in the same graph gets an id of its own.
+const LIVE = new Map();
+export function liveState(node) {
+  const p = node.properties ||= {};
+  let s = p.rn_live_uid && LIVE.get(p.rn_live_uid);
+  const other = s?.node;
+  if (other && other !== node && node.graph && node.graph.getNodeById?.(other.id) === other) s = null;
+  if (!s) {
+    if (!p.rn_live_uid || LIVE.has(p.rn_live_uid)) {
+      p.rn_live_uid = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      // into the workflow's saved state now, so a switch straight away still carries it
+      try { globalThis.window?.app?.extensionManager?.workflow?.activeWorkflow?.changeTracker?.checkState?.(); }
+      catch (e) { /* an older frontend keeps it on the next change instead */ }
+    }
+    LIVE.set(p.rn_live_uid, s = { batch: {}, q: {}, node });
+  }
+  s.node = node;
+  return s;
+}
+/** The node a live state belongs to now: a rebuilt node, not the one a running queue started on. */
+export const liveNode = (node) => LIVE.get(node.properties?.rn_live_uid)?.node || node;
+
 export function batchState(node, key) {
-  const all = node._rnBatch ||= {};
+  const all = node._rnBatch ||= liveState(node).batch;
   return all[key] ||= { files: [], at: -1, done: [], failed: [], why: {},
                         sel: new Set(), peek: -1, thumb: 58,
                         running: false, stop: false, note: "" };
@@ -81,7 +105,7 @@ export async function takeFiles(node, key, files, onProgress) {
   st.done = [];
   st.failed = [];
   st.note = `Taking ${wanted.length} pictures in…`;
-  render(node);
+  render(liveNode(node));
   let taken = 0;
   for (const f of wanted) {
     try {
@@ -92,12 +116,12 @@ export async function takeFiles(node, key, files, onProgress) {
     }
     st.note = `Taking pictures in… ${taken} of ${wanted.length}`;
     onProgress?.(taken, wanted.length);
-    render(node);
+    render(liveNode(node));
   }
   st.note = taken === wanted.length ? `${taken} pictures ready`
                                     : `${taken} of ${wanted.length} pictures ready`;
   writeCfg(node);
-  render(node);
+  render(liveNode(node));
   return taken;
 }
 
@@ -179,7 +203,7 @@ export async function runBatch(node, key, opts = {}, only) {
   const stopper = precheck?.();
   if (stopper) {
     st.note = stopper;
-    render(node);
+    render(liveNode(node));
     alert(stopper);
     return;
   }
@@ -193,14 +217,14 @@ export async function runBatch(node, key, opts = {}, only) {
   st.done = [];
   st.failed = [];
   st.why = {};
-  render(node);
+  render(liveNode(node));
   try {
     for (let n = 0; n < order.length; n++) {
       const i = order[n];
       if (st.stop) { st.note = `Stopped after ${n} of ${order.length}`; break; }
       st.at = i;
       st.note = `Picture ${n + 1} of ${order.length}`;
-      render(node);
+      render(liveNode(node));
       let promptId = null;
       let queueWhy = "";
       try {
@@ -244,7 +268,7 @@ export async function runBatch(node, key, opts = {}, only) {
     st.at = -1;
     st.running = false;
     st.stop = false;
-    render(node);
+    render(liveNode(node));
   }
 }
 
@@ -341,7 +365,7 @@ export function batchStrip(node, key, host, opts = {}) {
       st.sel = new Set(); st.peek = -1;
       st.note = `${files.length} pictures from ${sel.value}`;
       writeCfg(node);
-      render(node);
+      render(liveNode(node));
     };
     head.appendChild(sel);
   }
@@ -355,7 +379,7 @@ export function batchStrip(node, key, host, opts = {}) {
           saved()[nm.slice(0, 48)] = st.files.slice();
           st.note = `Saved as ${nm}`;
           writeCfg(node);
-          render(node);
+          render(liveNode(node));
         });
   }
   if (names.length && !st.running) {
@@ -368,7 +392,7 @@ export function batchStrip(node, key, host, opts = {}) {
           if (!nm || !saved()[nm]) return;
           delete saved()[nm];
           writeCfg(node);
-          render(node);
+          render(liveNode(node));
         });
   }
   if (st.files.length && !st.running) {
@@ -376,13 +400,13 @@ export function batchStrip(node, key, host, opts = {}) {
       st.files = []; st.at = -1; st.done = []; st.failed = []; st.why = {};
       st.sel = new Set(); st.peek = -1; st.note = "";
       writeCfg(node);
-      render(node);
+      render(liveNode(node));
     });
   }
   if (st.running) {
     btn(head, st.stop ? "Stopping…" : "Stop",
         "Finish the picture that is running, then stop.",
-        () => { st.stop = true; render(node); }, st.stop);
+        () => { st.stop = true; render(liveNode(node)); }, st.stop);
   }
   const note = document.createElement("span");
   note.className = "hint";
@@ -509,13 +533,13 @@ export function batchStrip(node, key, host, opts = {}) {
       if (st.sel.has(i)) st.sel.delete(i);
       else st.sel.add(i);
       st.peek = i;
-      render(node);
+      render(liveNode(node));
     };
     t.onclick = (ev) => {
       // ctrl-click still selects, for anyone who learned it that way
       if (ev.ctrlKey || ev.metaKey || ev.shiftKey) { toggle(); return; }
       st.peek = i;
-      render(node);
+      render(liveNode(node));
     };
     t.oncontextmenu = (ev) => { ev.preventDefault?.(); toggle(); };
     // a page may badge a picture top left (the MOSS Remake: how many times it has run)
@@ -557,7 +581,7 @@ export function batchStrip(node, key, host, opts = {}) {
   sl.title = "How big the pictures show here. This is the panel only.";
   sl.addEventListener("change", () => {
     st.thumb = Math.max(40, Math.min(140, parseInt(sl.value, 10) || 58));
-    render(node);
+    render(liveNode(node));
   });
   tools.append(slab, sl);
   const how = document.createElement("span");
@@ -570,12 +594,12 @@ export function batchStrip(node, key, host, opts = {}) {
       () => {
         if (st.sel.size) st.sel = new Set();
         else st.sel = new Set(st.files.map((_, i) => i));
-        render(node);
+        render(liveNode(node));
       });
   if (st.failed.length) {
     btn(tools, `Select the ${st.failed.length} that failed`,
         "Tick the pictures that would not run, so you can try just those again.",
-        () => { st.sel = new Set(st.failed); render(node); });
+        () => { st.sel = new Set(st.failed); render(liveNode(node)); });
   }
   right.appendChild(tools);
   cols.appendChild(right);
@@ -627,7 +651,7 @@ export function afterRow(node, host, opts = {}) {
         if (f[fkey] && opts.manualKey) f[opts.manualKey] = false;
       }
       writeCfg(node);
-      render(node);
+      render(liveNode(node));
     };
     seg.appendChild(b);
   }
@@ -712,7 +736,7 @@ export function sourceSwitch(node, host, key, ownLabel, onPick, extras = [], aft
     b.onclick = () => {
       ((node.properties ||= {}).rn_src_view ||= {})[key] = id;
       onPick?.(id);
-      render(node);
+      render(liveNode(node));
     };
     seg.appendChild(b);
   }
