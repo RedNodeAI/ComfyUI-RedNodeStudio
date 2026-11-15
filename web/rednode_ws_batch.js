@@ -90,36 +90,58 @@ async function uploadOne(file, subfolder) {
   return d.subfolder ? `${d.subfolder}/${d.name}` : d.name;
 }
 
-/** Take a list of File objects into the batch, uploading each one. */
+/** Take a list of File objects into the batch, uploading each one.
+ *
+ *  ADDS TO THE BATCH: a second folder dropped in joins the first, it does not
+ *  replace it. Clear is what starts a new batch. Appending keeps every index the
+ *  marks and the selection hold valid. A picture already taken this session
+ *  (same name, size and date) is skipped rather than copied in twice.
+ */
 export async function takeFiles(node, key, files, onProgress) {
-  const wanted = [...files].filter((f) => f && IMAGE_RE.test(f.name || ""));
-  if (!wanted.length) {
-    alert("No pictures in that folder. PNG, JPG, WEBP and BMP are read; anything "
-        + "else is skipped.");
+  const st = batchState(node, key);
+  if (st.running || st.taking) {
+    alert("Wait for the batch to finish before adding pictures to it.");
     return 0;
   }
-  const st = batchState(node, key);
+  const seen = (st.seen ||= new Set());
+  if (!st.files.length) seen.clear();
+  const sig = (f) => `${f.name}|${f.size}|${f.lastModified}`;
+  const pictures = [...files].filter((f) => f && IMAGE_RE.test(f.name || ""));
+  const wanted = pictures.filter((f) => !seen.has(sig(f)));
+  const twice = pictures.length - wanted.length;
+  if (!wanted.length) {
+    alert(twice ? (twice === 1 ? "That picture is already in the batch."
+                               : `Those ${twice} pictures are already in the batch.`)
+                : "No pictures in that folder. PNG, JPG, WEBP and BMP are read; "
+                  + "anything else is skipped.");
+    return 0;
+  }
   const sub = `rednode/batch/${key}_${Date.now().toString(36)}`;
-  st.files = [];
-  st.at = -1;
-  st.done = [];
-  st.failed = [];
+  const had = st.files.length;
+  st.taking = true;
   st.note = `Taking ${wanted.length} pictures in…`;
   render(liveNode(node));
   let taken = 0;
-  for (const f of wanted) {
-    try {
-      st.files.push(await uploadOne(f, sub));
-      taken += 1;
-    } catch (err) {
-      console.error("[RedNode Workspace] could not take a batch picture:", err);
+  try {
+    for (const f of wanted) {
+      try {
+        st.files.push(await uploadOne(f, sub));
+        seen.add(sig(f));
+        taken += 1;
+      } catch (err) {
+        console.error("[RedNode Workspace] could not take a batch picture:", err);
+      }
+      st.note = `Taking pictures in… ${taken} of ${wanted.length}`;
+      onProgress?.(taken, wanted.length);
+      render(liveNode(node));
     }
-    st.note = `Taking pictures in… ${taken} of ${wanted.length}`;
-    onProgress?.(taken, wanted.length);
-    render(liveNode(node));
+  } finally {
+    st.taking = false;
   }
-  st.note = taken === wanted.length ? `${taken} pictures ready`
-                                    : `${taken} of ${wanted.length} pictures ready`;
+  const got = taken === wanted.length ? `${taken}` : `${taken} of ${wanted.length}`;
+  st.note = (had ? `Added ${got}, ${st.files.length} pictures in the batch`
+                 : `${got} pictures ready`)
+          + (twice ? `. ${twice} already in, skipped` : "");
   writeCfg(node);
   render(liveNode(node));
   return taken;
@@ -328,9 +350,12 @@ export function batchStrip(node, key, host, opts = {}) {
     return b;
   };
   const chosen = () => [...(st.sel || [])].sort((a, b) => a - b);
-  btn(head, "Pick a folder", "Choose a folder. Its pictures are copied into ComfyUI's "
-    + "own input folder, so nothing on your drive is read by the server.",
-    () => pickFolder(node, key), st.running);
+  btn(head, st.files.length ? "Add a folder" : "Pick a folder",
+    (st.files.length ? "Add another folder's pictures to this batch. Clear starts a new one. "
+                     : "Choose a folder. ")
+    + "Its pictures are copied into ComfyUI's own input folder, so nothing on your "
+    + "drive is read by the server.",
+    () => pickFolder(node, key), st.running || st.taking);
 
   // SAVED FOLDERS: the same idea as the gallery's collections. A saved batch is a
   // list of pictures already copied into the input folder, not a path, so it
@@ -362,7 +387,7 @@ export function batchStrip(node, key, host, opts = {}) {
       if (!files) return;
       st.files = files.slice();
       st.at = -1; st.done = []; st.failed = []; st.why = {};
-      st.sel = new Set(); st.peek = -1;
+      st.sel = new Set(); st.peek = -1; st.seen = new Set();
       st.note = `${files.length} pictures from ${sel.value}`;
       writeCfg(node);
       render(liveNode(node));
@@ -395,10 +420,11 @@ export function batchStrip(node, key, host, opts = {}) {
           render(liveNode(node));
         });
   }
-  if (st.files.length && !st.running) {
-    btn(head, "Clear", "Forget this folder. The copies stay in the input folder.", () => {
+  if (st.files.length && !st.running && !st.taking) {
+    btn(head, "Clear", "Empty the batch, so the next folder starts a new one. The copies "
+        + "stay in the input folder.", () => {
       st.files = []; st.at = -1; st.done = []; st.failed = []; st.why = {};
-      st.sel = new Set(); st.peek = -1; st.note = "";
+      st.sel = new Set(); st.peek = -1; st.note = ""; st.seen = new Set();
       writeCfg(node);
       render(liveNode(node));
     });
@@ -587,7 +613,7 @@ export function batchStrip(node, key, host, opts = {}) {
   const how = document.createElement("span");
   how.className = "hint";
   how.style.cssText = "font-size:11px;flex:none";
-  how.textContent = "Right-click a picture to select it";
+  how.textContent = "Right-click a picture to select it. Drop more pictures here to add them";
   tools.appendChild(how);
   btn(tools, st.sel.size ? `Unselect ${st.sel.size}` : "Select all",
       "Right-click a picture to select it one at a time. This does all of them at once.",
