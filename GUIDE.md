@@ -455,8 +455,11 @@ replace the background. Quick Settings set both dials in one click. The Realism 
 each add a style LoRA and its words. Reference Size is the long side the picture is read at, 1024
 by default. Image To Image starts from picture 1 itself, and Match Picture Ratio shapes the canvas
 like it. Batch folder runs every picture in a folder with Repeats Per Picture, and the Queue keeps
-batches waiting with the settings they were queued with, one going to ComfyUI at a time. Picture 1
-is the lead, shown in gold, and a picture sent from the Shelf becomes the lead. The
+batches waiting with the settings they were queued with, one going to ComfyUI at a time. Repeat On
+Result sends the finished picture back in as picture 1 and runs again, as many times as the dial
+says: at 1 you get the remake and a remake of it. Each repeat is a whole run with the same settings,
+listed on the Queue, where you can hold or remove it; a fixed seed stays and a random one rolls
+again. Picture 1 is the lead, shown in gold, and a picture sent from the Shelf becomes the lead. The
 **RedNode MOSS Remake** node is the same thing for a plain graph, and the
 [RedNode MOSS Remake](example_workflows/RedNode_MOSS_Remake.json) workflow is ready to run.
 

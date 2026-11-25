@@ -17,9 +17,12 @@ import { batchState, batchStrip, sourceView, waitForRun, liveState, liveNode } f
 //   copy        (node, base, file, k) => { prompt, seed }: the queued copy for one picture and repeat k
 //   repeats     { get(node), set(node, n) } when repeats mean anything (a seeded render), else left out
 //   onSubmit    (node, pid, item) after ComfyUI took a run, for a tab that claims its result
+//   chain       { get(node), feed(c, entry, prompt) } when a run may repeat on its own result: get is how many
+//               times (0 is off), feed puts the finished picture into a queued copy's config as the picture
 //   loadImages  (node) => whether the strip may load thumbnails
 const HIST_KEEP = 8;
 const KEEP_DONE = 30;
+export const CHAIN_MAX = 10;
 
 function Q(node, key) {
   const all = node._rnQ ||= liveState(node).q;     // shared with a rebuilt node (rednode_ws_batch.js)
@@ -49,6 +52,32 @@ export const queueFileUrl = (r, px) => {
 const showing = (node, key) => sourceView(node, key, [["queue"]]) === "queue";
 const repeatsOf = (node, spec) => (spec?.repeats
   ? Math.max(1, Math.min(20, Math.round(+spec.repeats.get(node) || 1))) : 1);
+const chainOf = (node, spec) => (spec?.chain
+  ? Math.max(0, Math.min(CHAIN_MAX, Math.round(+spec.chain.get(node) || 0))) : 0);
+// a finished picture as the galleries name one ("sub/name.png [output]"), and such a name back as its parts
+const entryOf = (r) => {
+  const name = r.subfolder ? `${r.subfolder}/${r.filename}` : r.filename;
+  return r.type && r.type !== "input" ? `${name} [${r.type}]` : name;
+};
+const entryFile = (f) => {
+  const m = /^(.*?)(?:\s*\[(input|output|temp)\])?$/.exec(String(f));
+  const name = (m?.[1] || "").trim().replace(/\\/g, "/"), at = name.lastIndexOf("/");
+  return { filename: at < 0 ? name : name.slice(at + 1), subfolder: at < 0 ? "" : name.slice(0, at),
+           type: m?.[2] || "input" };
+};
+
+// REPEAT ON RESULT: the run that follows `item`, the same prompt with the picture it made put in by the tab's
+// feed. It goes to the front of the line, so one picture's repeats finish before the next picture starts.
+function chainItem(spec, item, result) {
+  const entry = entryOf(result);
+  const p = JSON.parse(JSON.stringify(item.prompt));
+  const c = JSON.parse(p[item.wsKey].inputs.config || "{}");
+  spec.chain.feed(c, entry, p);
+  p[item.wsKey].inputs.config = JSON.stringify(c);
+  return { qid: `q${Date.now().toString(36)}c${item.step + 1}`, file: item.file, src: entry, rep: item.rep,
+           reps: item.reps, seed: item.seed, prompt: p, wsKey: item.wsKey, held: false,
+           chain: item.chain - 1, step: item.step + 1, steps: item.steps };
+}
 
 /** The prompt as it is now, cut to this Workspace: the base each queued copy starts from. */
 export async function queueBase(node) {
@@ -102,13 +131,15 @@ export async function queueAddFiles(node, key, spec, files) {
   const doubt = spec.confirm?.(node, files.length);
   if (doubt && !confirm(doubt)) return 0;
   const reps = repeatsOf(node, spec);
+  const chain = chainOf(node, spec);
   const base = await queueBase(node);
   let n = 0;
   for (const file of files) {
     for (let k = 0; k < reps; k++) {
       const { prompt, seed } = spec.copy(node, base, file, k);
       q.line.push({ qid: `q${Date.now().toString(36)}${(n++).toString(36)}`, file,
-                    rep: k + 1, reps, seed: seed ?? "", prompt, held: false });
+                    rep: k + 1, reps, seed: seed ?? "", prompt, held: false,
+                    wsKey: base.wsKey, chain, step: 0, steps: chain });
     }
   }
   advanceSeeds(base.pruned, Object.keys(base.pruned));
@@ -129,6 +160,25 @@ async function runPicture(pid) {
     }
   }
   return best ? { filename: best.filename, subfolder: best.subfolder || "", type: best.type || "output" } : null;
+}
+
+/** A run ComfyUI took from its own Run button, past this queue: when it ends, its picture goes on the queue as
+ *  the first repeat. `run` is { prompt, wsKey, seed, chain }, the prompt cut to the Workspace as it was queued. */
+export async function queueChainAfter(node, key, spec, pid, run) {
+  if (!(run.chain > 0) || !spec?.chain) return;
+  liveState(node);                                  // so a workflow switch before the end still finds the node
+  const { ok } = await waitForRun(pid);
+  if (!ok) return;
+  let result = null;
+  try { result = await runPicture(pid); } catch (e) { result = null; }
+  if (!result) return;
+  node = liveNode(node);
+  const q = Q(node, key);
+  q.spec = spec;
+  q.line.unshift(chainItem(spec, { file: "", rep: 1, reps: 1, seed: run.seed ?? "", prompt: run.prompt,
+                                   wsKey: run.wsKey, chain: run.chain, step: 0, steps: run.chain }, result));
+  if (showing(node, key) || node._rnTab === key) render(node);
+  queueAdvance(node, key);
 }
 
 /** Hand the next waiting run to ComfyUI when nothing of this queue is running and it is not paused. */
@@ -156,13 +206,19 @@ export function queueAdvance(node, key) {
     node = liveNode(node);
     const st = batchState(node, key);
     const i = st.files.indexOf(next.file);
-    const rec = { file: next.file, rep: next.rep, reps: next.reps, seed: next.seed, ok, why, ts: Date.now() };
+    const rec = { file: next.file, src: next.src, step: next.step, steps: next.steps, rep: next.rep,
+                  reps: next.reps, seed: next.seed, ok, why, ts: Date.now() };
     if (ok) {
       try { rec.result = await runPicture(next.pid); } catch (e) { rec.result = null; }
-      if (rec.result) {
+      if (rec.result && next.file) {
         const h = queueHist(node, key);
         (h[next.file] ||= []).unshift({ ...rec.result, ts: rec.ts });
         h[next.file].length = Math.min(h[next.file].length, HIST_KEEP);
+      }
+      if (next.chain > 0 && q.spec?.chain) {
+        // the picture it made goes back in, ahead of the other waiting runs
+        if (rec.result) q.line.unshift(chainItem(q.spec, next, rec.result));
+        else rec.note = "No Picture Came Back To Repeat On";
       }
       if (i >= 0 && !st.done.includes(i)) st.done.push(i);
       if (i >= 0) st.failed = st.failed.filter((x) => x !== i);
@@ -326,16 +382,12 @@ export function queuePage(node, key, body, spec) {
     if (onclick) im.onclick = onclick;
     return im;
   };
-  const srcUrl = (f) => {
-    const name = String(f).replace(/\\/g, "/"), at = name.lastIndexOf("/");
-    return queueFileUrl({ filename: at < 0 ? name : name.slice(at + 1), subfolder: at < 0 ? "" : name.slice(0, at),
-                          type: "input" }, 80);
-  };
+  const srcUrl = (f) => queueFileUrl(entryFile(f), 80);
   const rowOf = (item, label, extra) => {
     const r = document.createElement("div");
     r.className = "rn-ws-row rn-ws-queuerow";
     r.style.cssText = "gap:8px;align-items:center;padding:3px 0;border-top:1px solid #23262c";
-    r.appendChild(thumb(srcUrl(item.file), 40, item.file));
+    r.appendChild(thumb(srcUrl(item.src || item.file), 40, item.src || item.file));
     const t = document.createElement("span");
     t.style.cssText = "flex:1;min-width:0;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
     t.textContent = label;
@@ -344,8 +396,10 @@ export function queuePage(node, key, body, spec) {
     card.appendChild(r);
     return r;
   };
-  const desc = (x) => shortName(x.file) + (x.reps > 1 ? ` · Repeat ${x.rep} Of ${x.reps}` : "")
-                    + (x.seed !== "" && x.seed != null ? ` · Seed ${x.seed}` : "");
+  const desc = (x) => shortName(x.file || entryFile(x.src || "").filename)
+                    + (x.reps > 1 ? ` · Repeat ${x.rep} Of ${x.reps}` : "")
+                    + (x.seed !== "" && x.seed != null ? ` · Seed ${x.seed}` : "")
+                    + (x.step ? ` · On Result ${x.step} Of ${x.steps}` : x.steps ? ` · Then ${x.steps} On Result` : "");
   if (now) rowOf(now, `${now.state === "Running" ? "Running" : "Starting"}: ${desc(now)}`, []);
   line.forEach((item, i) => {
     const b = (label, tip, fn, disabled) => {
@@ -373,7 +427,7 @@ export function queuePage(node, key, body, spec) {
     e.className = "hint";
     e.style.cssText = "font-size:11px;padding:4px 0";
     e.textContent = "Nothing waiting. Add pictures from the Batch folder view: each run waits here with the settings "
-                  + "it was added with.";
+                  + "it was added with." + (q.spec?.chain ? " A run set to Repeat On Result puts its repeats here." : "");
     card.appendChild(e);
   }
   if (q.done.length) {
@@ -385,7 +439,8 @@ export function queuePage(node, key, body, spec) {
     for (const d of q.done) {
       const res = d.result ? [thumb(queueFileUrl(d.result, 96), 48, "Click to open it full size",
                                     () => window.open(queueFileUrl(d.result), "_blank"))] : [];
-      rowOf(d, `${d.ok ? "Done" : "Failed"}: ${desc(d)}${d.ok ? "" : ` · ${d.why || "the run failed"}`}`, res);
+      rowOf(d, `${d.ok ? "Done" : "Failed"}: ${desc(d)}${d.ok ? "" : ` · ${d.why || "the run failed"}`}`
+               + (d.note ? ` · ${d.note}` : ""), res);
     }
   }
   const hint = document.createElement("div");

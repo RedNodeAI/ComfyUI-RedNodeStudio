@@ -23,6 +23,9 @@ format matters: **version** then a date, notes below until the next bold line.
   - Batch folder with Repeats Per Picture, and a Queue where batches wait with the settings they
     were queued with and go to ComfyUI one at a time. Reorder, hold or remove them; each folder
     picture shows how often it has run and its earlier results.
+  - Repeat On Result, on the Workspace tab. The finished picture goes back in as picture 1 and the
+    same run goes again, as many times as the dial says, so 1 gives the remake and a remake of it.
+    Each repeat is a whole run listed on the Queue, from a plain Run and from a batch alike.
   - Picture 1 is the lead, shown in gold. The Shelf's Override and Send To reach MOSS Remake, and a
     sent picture becomes the lead.
   - A starter workflow, RedNode MOSS Remake, with a Realistic and an Anime branch on one switch and

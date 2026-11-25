@@ -16,7 +16,8 @@ import { runTabBody, RUN_CSS, runLit, railRunState, listenRun, configHost, queue
          RUN_SUBS } from "./rednode_ws_run.js";
 import { overviewBody, OVERVIEW_CSS, boxSwitches } from "./rednode_ws_overview.js";
 import { upscaleBody } from "./rednode_ws_upscale.js";
-import { queueBatchBox, queuePage, queueView, queueCopyConfig, queueSeed } from "./rednode_ws_queue.js";
+import { queueBatchBox, queuePage, queueView, queueCopyConfig, queueSeed, queueChainAfter,
+         CHAIN_MAX } from "./rednode_ws_queue.js";
 import { picInfoBody } from "./rednode_ws_picinfo.js";
 import { batchStrip, sourceSwitch, sourceView,
          batchState, waitForRun } from "./rednode_ws_batch.js";
@@ -1818,6 +1819,8 @@ export function readCfg(node) {
       if (typeof t.match_ratio !== "boolean") t.match_ratio = false;
       if (typeof t.i2i_on !== "boolean") t.i2i_on = false;
       if (!Number.isFinite(+t.batch_repeats)) t.batch_repeats = 1;
+      // Repeat On Result: how many times the finished picture goes back in as picture 1; 0 is off
+      t.repeat_result = Math.max(0, Math.min(CHAIN_MAX, Math.round(+t.repeat_result || 0)));
       if (!Number.isFinite(+t.ref_px)) t.ref_px = 1024;
       if (!Number.isFinite(+t.i2i_denoise)) t.i2i_denoise = 0.8;
       if (!t.styles || typeof t.styles !== "object") t.styles = {};
@@ -18904,6 +18907,7 @@ function mossMoodTabs(node, body) {
     `Style: ${MOSS_STYLES[mossStyleKey(t)]?.label || "None"}`,
     ...(t.match_ratio ? ["Ratio: From Picture"] : []),
     ...(t.i2i_on ? [`I2I: ${Number(t.i2i_denoise).toFixed(2)}`] : []),
+    ...(t.repeat_result > 0 ? [`Repeat On Result: ${Math.round(t.repeat_result)}`] : []),
   ]) {
     const c = document.createElement("span");
     c.className = "rn-ws-chip";
@@ -19105,6 +19109,11 @@ function mossMoodTabs(node, body) {
   dial("Denoise", "i2i_denoise", 0.05, 1, 0.05,
        "Image To Image: how much of picture 1 is redrawn. Lower keeps more of it; 0.8 is a good start.",
        "moss_mood_i2i_denoise", !t.i2i_on);
+  dial("Repeat On Result", "repeat_result", 0, CHAIN_MAX, 1,
+       "The finished picture goes back in as picture 1 and the same run goes again, this many times: 1 gives two "
+       + "pictures, the remake and a remake of it. 0 is off. Each repeat is a whole run with these settings, "
+       + "listed on the Queue view: a fixed seed stays, a random one rolls again.", "moss_mood_repeat_result",
+       false, 0);
 
   // your own words, after the prompt
   const il = document.createElement("div");
@@ -23565,9 +23574,79 @@ export const mossQueueSpec = {
     t2.images = [file];
     t2.sel = [0];
     t2.random = false;
+    t2.repeat_result = 0;      // the Queue counts the repeats; a queued copy never starts more of its own
     return { seed: queueSeed(c, k) };
   }),
+  chain: {
+    get: (node) => mossRepeatCount(node._rnCfg),
+    feed: (c, entry, prompt) => {
+      const t2 = (c.tabs ||= {}).moss_mood ||= {};
+      // an overriding shelf would hand the tab its own picture again: it lets go of this tab in the copy
+      let shelved = false;
+      const letGo = (d) => {
+        if (!d || typeof d !== "object" || !d.override || !Array.isArray(d.override_tabs)
+            || !d.override_tabs.includes("moss_mood")) return false;
+        d.override_tabs = d.override_tabs.filter((x) => x !== "moss_mood");
+        return shelved = true;
+      };
+      letGo(c.shelf);
+      for (const n of Object.values(prompt || {})) {
+        if (n?.class_type !== "RedNodeShelf") continue;
+        try {
+          const d = JSON.parse(n.inputs?.config || "{}");
+          if (letGo(d)) n.inputs.config = JSON.stringify(d);
+        } catch (e) { /* a shelf with no readable config overrides nothing */ }
+      }
+      // the result takes picture 1's place; the other selected pictures stay behind it
+      const imgs = Array.isArray(t2.images) ? t2.images : [];
+      const rest = shelved || t2.random || !Array.isArray(t2.sel) ? []
+        : t2.sel.slice(1, MOSS_MOOD_REFS).map((i) => imgs[i]).filter(Boolean);
+      t2.on = true;
+      t2.images = [entry, ...rest];
+      t2.sel = t2.images.map((_, i) => i);
+      t2.random = false;
+      t2.repeat_result = 0;
+    },
+  },
 };
+// REPEAT ON RESULT: how many times a run of this config goes again with its own picture as picture 1. 0 unless
+// the MOSS Remake is on with Look on and the active rig is MOSS-Image; anywhere else the tab sits out.
+function mossRepeatCount(c) {
+  const t = c?.tabs?.moss_mood;
+  if (!t || t.on === false || t.look_on === false || !mossMoodOn()) return 0;
+  const rig = c.models?.rigs?.[c.models?.active];
+  if (rig?.clip_type !== "moss_image" && rigFamily(rig) !== "MOSS-Image") return 0;
+  return Math.max(0, Math.min(CHAIN_MAX, Math.round(+t.repeat_result || 0)));
+}
+// A PLAIN RUN REPEATS TOO. ComfyUI's own Run hands its prompt over past the batch Queue, so the hand-over is read
+// here: a Workspace in it with Repeat On Result set has that run watched to its end, and the picture it made goes
+// on the MOSS Remake Queue as the first repeat (rednode_ws_queue.js queueChainAfter).
+function mossRepeatWatch(output, pid) {
+  if (!output || typeof output !== "object" || !pid) return;
+  for (const [key, n] of Object.entries(output)) {
+    if (n?.class_type !== "RedNodeStudioWorkspace") continue;
+    let c = null;
+    try { c = JSON.parse(n.inputs?.config || "{}"); } catch (e) { c = null; }
+    const chain = mossRepeatCount(c);
+    if (!chain) continue;
+    const node = findNodes("RedNodeStudioWorkspace").find((w) => promptKeyFor(output, w) === key);
+    if (!node) continue;
+    queueChainAfter(node, "moss_mood", mossQueueSpec, String(pid), {
+      prompt: JSON.parse(JSON.stringify(pruneToNode(output, key))), wsKey: key, chain,
+      seed: c.models?.seed_random ? "Random" : (c.models?.seed ?? ""),
+    }).catch((e) => console.warn("[RedNode Workspace] Repeat On Result did not start:", e));
+  }
+}
+if (typeof api.queuePrompt === "function" && !api._rnRepeatOnResult) {
+  const handOver = api.queuePrompt;
+  api._rnRepeatOnResult = true;
+  api.queuePrompt = async function (...args) {
+    const res = await handOver.apply(this, args);
+    try { mossRepeatWatch(args[1]?.output, res?.prompt_id); }
+    catch (e) { console.warn("[RedNode Workspace] Repeat On Result did not start:", e); }
+    return res;
+  };
+}
 // Img2Img: an ordinary run once per picture, the gallery pointed at it in the queued copy only
 export const i2iQueueSpec = {
   choice: "i2i",
