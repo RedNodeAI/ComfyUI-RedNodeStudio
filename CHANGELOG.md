@@ -49,6 +49,9 @@ format matters: **version** then a date, notes below until the next bold line.
 - Run page: right-click a finished picture for Run Post On This Picture, with the current Post
   settings even when Post is off.
 - Save panel: Copy Folder copies the save folder as a full path with the drive.
+- Paint tab: a Result box under Mask state. Save and Post + Save moved there from the corner of the
+  result pane, joined by Send to Detailer, the Detailer tab's passes on the result, and Send to
+  Upscale, the Upscale tab's method on it. The picture a send makes comes back to the result pane.
 
 ### Fixed
 

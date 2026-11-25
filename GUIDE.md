@@ -405,8 +405,11 @@ Re-render tab's engine (its recipe, LoRA and finish, over the masked region), or
 outside chain through Paint Out and Paint In. Auto-mask the subject or the background rather than
 painting by hand, paint in colour to steer the fill, and run the low-denoise chain as passes in
 one Generate. While it samples, the picture forms over the result pane, step by step, at a frame
-size the tab chooses. Every result stays in a history with a full screen viewer of its own, and
-one click sends the keeper through the post chain and into the save tree. Blend sits beside
+size the tab chooses. Every result stays in a history with a full screen viewer of its own. The
+Result box under Mask state acts on the picture in the result pane: Save files it as it is, Post +
+Save sends it through the post chain into the save tree, Send to Detailer runs the Detailer tab's
+passes on it, and Send to Upscale runs the Upscale tab's method on it. A sent picture comes back to
+the result pane, never onto the canvas. Blend sits beside
 Feather, the Detailer's dial for how much of the repaint goes back under the mask. Use last result
 can take the picture from before Post FX, so grain and grade never land under the brush, and the
 Subject, Scene and Moodboard reference toggles follow the Model choice's rig. Blank canvas makes

@@ -221,7 +221,12 @@ function queueOneButton(node, status, file, choice) {
   return b;
 }
 
-async function queueUpscale(node, say, over, quiet, top) {
+/** Another tab's picture through this tab's door, the token in the queued copy only: `over` is { source } for
+ *  the tab's own method with its After A Run steps, or { source, run_mode: "chain" } for the Detailer chain.
+ *  `claim(node, pid)` says where the result shows; the prompt id comes back, or null with `say` told why. */
+export const sendThroughUpscale = (node, say, over, claim) => queueUpscale(node, say, over, true, null, claim);
+
+async function queueUpscale(node, say, over, quiet, top, claim) {
   const { output } = await app.graphToPrompt();
   const wsKey = promptKeyFor(output, node);
   if (!wsKey) { alert("The Workspace is not in the queued graph."); return null; }
@@ -247,7 +252,7 @@ async function queueUpscale(node, say, over, quiet, top) {
     if (!res.ok || d.error) {
       throw new Error(d.error?.message || d.error || `queue refused it (${res.status})`);
     }
-    upscaleClaim(node, String(d.prompt_id || ""), over?.source || node._rnCfg?.upscale?.source || "");
+    (claim || upscaleClaim)(node, String(d.prompt_id || ""), over?.source || node._rnCfg?.upscale?.source || "");
     return String(d.prompt_id || "");
   } catch (err) {
     console.error("[RedNode Workspace] upscale queue failed:", err);

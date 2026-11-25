@@ -15,7 +15,7 @@ import { buildStudio, autoLatentSize as csAutoLatentSize, normalise as csNormali
 import { runTabBody, RUN_CSS, runLit, railRunState, listenRun, configHost, queueWorkflow,
          RUN_SUBS } from "./rednode_ws_run.js";
 import { overviewBody, OVERVIEW_CSS, boxSwitches } from "./rednode_ws_overview.js";
-import { upscaleBody } from "./rednode_ws_upscale.js";
+import { upscaleBody, sendThroughUpscale, UPSCALE_METHODS } from "./rednode_ws_upscale.js";
 import { queueBatchBox, queuePage, queueView, queueCopyConfig, queueSeed, queueChainAfter,
          CHAIN_MAX } from "./rednode_ws_queue.js";
 import { picInfoBody } from "./rednode_ws_picinfo.js";
@@ -865,18 +865,9 @@ css.textContent = `
   from{transform:translateX(-105%)}
   to{transform:translateX(300%)}
 }
-.rn-ws-pactions{position:absolute;top:5px;right:6px;z-index:5;display:flex;gap:5px;
-  align-items:center}
-.rn-ws-pactions button{height:24px;border:1px solid #4a5058;border-radius:5px;
-  background:#20242b;color:#e5e7eb;padding:0 8px;font-size:10px;font-weight:650;
-  cursor:pointer;box-shadow:0 1px 4px #0008}
-.rn-ws-pactions button.primary{border-color:#b8283c;background:#8f2031;color:#fff}
-.rn-ws-pactions button:hover:not(:disabled){filter:brightness(1.14)}
-.rn-ws-pactions button:disabled{opacity:.45;cursor:default}
-.rn-ws-pstatus{position:absolute;top:34px;right:6px;z-index:5;max-width:70%;
-  border-radius:4px;background:#000c;color:#e5e7eb;padding:3px 6px;font-size:9.5px;
-  pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* bottom right, clear of Save and Post + Save in the top corner; the strip stops short of it */
+.rn-ws-resbox .rn-ws-btn.primary{border-color:#b8283c;background:#8f2031;color:#fff}
+.rn-ws-resbox .rn-ws-btn:disabled{opacity:.45;cursor:default}
+/* bottom right; the strip stops short of it */
 .rn-ws-pfs{position:absolute;bottom:6px;right:6px;z-index:5;width:auto;padding:0 10px;
   background:#15171bd9}
 .rn-ws-rstrip{position:absolute;left:6px;bottom:6px;right:116px;display:flex;gap:4px;
@@ -3196,6 +3187,48 @@ export async function postFinishedPicture(node, r) {
     settlePaintFinal(node, `Post failed: ${e.message}`, true);
     throw e;
   }
+}
+
+/** The Paint tab's sends: the result pane's picture through the Upscale tab's door, to the Detailer chain
+ *  ("chain") or the Upscale tab's own method ("upscale"). The picture it makes comes back to the result pane,
+ *  never the canvas, the same as a paint pass. */
+async function paintSend(node, r, mode) {
+  if (!node || !r || node._rnFinalBusy) return;
+  const cfgNow = node._rnCfg || {};
+  const A = cfgNow.upscale?.after || {};
+  if (mode === "chain" && (!cfgNow.detailer_on || !(cfgNow.detailer?.stages || []).some((x) => x?.on))) {
+    alert("The Detailer has no passes switched on, so this would change nothing. "
+        + "Add a pass on the Detailer tab first.");
+    return;
+  }
+  if (mode !== "chain" && cfgNow.upscale?.stage?.type === "none" && !cfgNow.upscale?.pre_size
+      && (A.manual || !(A.detailer || A.post || A.save))) {
+    alert("The Upscale tab's method is None with nothing set to follow it, so this would change nothing. "
+        + "Pick a method on the Upscale tab first.");
+    return;
+  }
+  const what = mode === "chain" ? "Detailer" : "Upscale";
+  node._rnFinalBusy = true;
+  node._rnFinalFailed = false;
+  node._rnFinalStatus = mode === "chain" ? "Sending to the Detailer…" : "Sending to Upscale…";
+  render(node);
+  // the picture is a temp preview; the server reads the input folder, so it is copied there first
+  const name = await copyResultToInput(r);
+  if (!name) { settlePaintFinal(node, "Could not take that picture across", true); return; }
+  let said = "";
+  const pid = await sendThroughUpscale(node, (t) => { said = t; },
+    mode === "chain" ? { source: name, run_mode: "chain" } : { source: name },
+    (n, id) => { paneRuns.set(id, n); n._rnRunKind = "upscale"; });
+  if (!pid) { settlePaintFinal(node, said || "Could not queue it", true); return; }
+  const follow = mode === "chain" ? [cfgNow.post_on !== false && "Post", cfgNow.save_on && "Save"]
+    : A.manual ? [] : [A.detailer && "Detailer", A.post && "Post", A.save && "Save"];
+  node._rnFinalStatus = `Queued: ${[what, ...follow.filter(Boolean)].join(", ")}`;
+  render(node);
+  const { ok, why } = await waitForRun(pid);
+  paneRuns.delete(pid);
+  if (node._rnRunKind === "upscale") node._rnRunKind = null;   // the run is over; the plan goes back to normal
+  settlePaintFinal(node, ok ? `${what} done, the picture is in the result pane`
+                            : `${what} did not finish: ${why || "the run failed"}`, !ok);
 }
 
 /** Run one image through the standalone caption route. Gallery thumbnails and Paint
@@ -8055,6 +8088,9 @@ export const lastResultNow = () => lastResult;
 // because being adopted by the paint registry would put the picture on the canvas.
 const upscaleRuns = new Map();
 let lastUpscaleOwner = null;
+// THE PAINT TAB'S SENDS, by prompt id: a Detailer or Upscale run asked for from its Result box. The picture
+// goes to the result pane as a paint pass's does (paintSend).
+const paneRuns = new Map();
 export const registerUpscaleRun = (promptId, node) => {
   if (promptId && node) upscaleRuns.set(String(promptId), node);
 };
@@ -10290,41 +10326,7 @@ function paintBody(node, body) {
     });
     rimg.addEventListener("contextmenu", (ev) => openResultMenu(node, shown, ev));
     right.appendChild(rimg);
-    const actions = document.createElement("div");
-    actions.className = "rn-ws-pactions";
-    const finalButton = (label, withPost, primary = false) => {
-      const b = document.createElement("button");
-      b.textContent = label;
-      b.className = primary ? "primary" : "";
-      b.disabled = !!node._rnFinalBusy;
-      b.title = withPost
-        ? "Apply the Workspace Post tab once, then file that finished copy in Save. "
-          + "The editable Paint source stays unprocessed."
-        : "File this painted result in Save exactly as shown, without applying the "
-          + "Workspace Post tab.";
-      b.onclick = async (e) => {
-        e.stopPropagation();
-        try {
-          await runPaintFinal(node, shown, withPost);
-        } catch (err) {
-          console.error(`[RedNode Workspace] ${label} failed:`, err);
-          alert(`${label} failed: ${err.message}`);
-        }
-      };
-      return b;
-    };
-    actions.append(
-      finalButton("Save", false),
-      finalButton("Post + Save", true, true),
-    );
-    right.appendChild(actions);
-    if (node._rnFinalStatus) {
-      const status = document.createElement("div");
-      status.className = "rn-ws-pstatus";
-      status.textContent = node._rnFinalStatus;
-      if (node._rnFinalFailed) status.style.color = "#fca5a5";
-      right.appendChild(status);
-    }
+    // Save, Post + Save and the sends live in the column's Result box, under Mask state
     if (resultHistory.length > 1) {
       // the strip: the last few runs, small on purpose, along the pane's bottom. It
       // exists for the two-pass way this tab is used, comparing denoise values, so
@@ -10618,6 +10620,7 @@ function paintBody(node, body) {
   const routeBox = sbox("Routing", "routing", false);
   const autoMaskBox = sbox("Auto mask", "auto_mask", true);
   const maskStateBox = sbox("Mask state", "mask_state", true);
+  const resultBox = sbox("Result", "result", true);
   const srow = (label, key, min, max, step, digits, title) => {
     const r = document.createElement("div");
     r.className = "rn-ws-srow";
@@ -11910,6 +11913,55 @@ function paintBody(node, body) {
     capRow.appendChild(note);
     maskStateBox.appendChild(capRow);
   }
+
+  // RESULT: what to do with the picture in the result pane. Save and Post + Save sat in the pane's own corner;
+  // here they share a box with the sends, as the Upscale tab's result does.
+  const picked = shownResult ? (node._rnResultView || shownResult) : null;
+  const resRow = document.createElement("div");
+  resRow.className = "rn-ws-row rn-ws-resbox";
+  const resBtn = (label, choice, tip, fn, primary = false) => {
+    const b = document.createElement("button");
+    b.className = "rn-ws-btn rn-ws-compact" + (primary ? " primary" : "");
+    b.style.width = "auto";
+    b.style.padding = "0 10px";
+    b.textContent = label;
+    b.dataset.choice = choice;
+    b.disabled = !picked || !!node._rnFinalBusy;
+    b.title = picked ? tip : "Nothing is in the result pane yet. Generate, or press Use last result.";
+    b.onclick = async () => {
+      if (!picked || node._rnFinalBusy) return;
+      try {
+        await fn();
+      } catch (err) {
+        console.error(`[RedNode Workspace] ${label} failed:`, err);
+        alert(`${label} failed: ${err.message}`);
+      }
+    };
+    resRow.appendChild(b);
+    return b;
+  };
+  resBtn("Save", "paint_result_save",
+         "File this painted result in Save exactly as shown, without applying the Workspace Post tab.",
+         () => runPaintFinal(node, picked, false));
+  resBtn("Post + Save", "paint_result_post",
+         "Apply the Workspace Post tab once, then file that finished copy in Save. The editable Paint source "
+         + "stays unprocessed.", () => runPaintFinal(node, picked, true), true);
+  resBtn("Send to Detailer", "paint_result_detailer",
+         "Run the Detailer tab's passes on this picture. Post and Save follow if those are switched on, the same "
+         + "as they would on an ordinary render. The finished picture comes back to the result pane.",
+         () => paintSend(node, picked, "chain"));
+  const upKind = cfg.upscale?.stage?.type || "vosr2";
+  const upName = (UPSCALE_METHODS.find((m) => m[0] === upKind) || [])[1] || "Upscale";
+  resBtn("Send to Upscale", "paint_result_upscale",
+         `Run the Upscale tab's method on this picture, ${upName} as it is set there, with its After a run steps. `
+         + "The upscaled picture comes back to the result pane.", () => paintSend(node, picked, "upscale"));
+  const resSay = document.createElement("span");
+  resSay.className = "rn-ws-note rn-ws-file-state";
+  resSay.dataset.choice = "paint_result_status";
+  resSay.textContent = node._rnFinalStatus || (picked ? "" : "Nothing in the result pane yet");
+  if (node._rnFinalStatus && node._rnFinalFailed) resSay.style.color = "#fca5a5";
+  resRow.appendChild(resSay);
+  resultBox.appendChild(resRow);
 }
 
 // ONE place that puts a brush segment into the mask, used by live painting and by
@@ -23452,7 +23504,9 @@ app.registerExtension({
       }
       const painter = promptId && paintProgressRuns.get(promptId);
       lastPaintResultOwner = painter || null;
-      if (painter) {
+      if (promptId && paneRuns.has(promptId)) {
+        lastResult.paint = true;                 // this tab sent for it, so its pane may show it
+      } else if (painter) {
         // THE RESULT PANE, NEVER THE CANVAS. Not even this tab's own run: finishing a
         // pass must not take away the picture and the mask you are working on. You
         // look at the result, and if you want to keep going from it you say so, with
