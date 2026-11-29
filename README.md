@@ -36,7 +36,7 @@ set everything up, on the portable ComfyUI or the desktop app:
 4. Run **RedNode_Download_Models.bat** and type the numbers you want: the models, LoRAs and tools,
    each from its publisher into the right folder. Press Enter for the recommended start, or A for
    everything, which is well over 100 GB.
-5. Start ComfyUI, open **Templates**, then **RedNode Studio**, and load **RedNodeStudio_V1.7**.
+5. Start ComfyUI, open **Templates**, then **RedNode Studio**, and load **RedNode_Studio_v1.8**.
 
 Both files are plain text, so you can open them in Notepad and read every line before you run them.
 

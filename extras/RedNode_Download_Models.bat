@@ -2,7 +2,7 @@
 REM RedNode Studio model downloader, for ComfyUI on Windows: the portable, the desktop app
 REM or a manual install.
 REM
-REM Downloads the models, text encoders and VAEs the RedNode Studio 1.6 workflow uses, each
+REM Downloads the models, text encoders and VAEs the RedNode Studio 1.8 workflow uses, each
 REM from its own publisher (Hugging Face, or Civitai where a model only lives there), into the
 REM right ComfyUI model folder. Nothing is re-hosted: every file comes from its source, under
 REM its own license. Files already there are skipped; an interrupted download resumes.
@@ -92,7 +92,7 @@ echo    %GREY%press Enter for 1, 6 and 7: the Krea 2 model and its LoRAs, the re
 set "ANS="
 set /p "ANS=   Your choice: "
 if defined ANS set "SEL=%ANS%"
-if /i "%SEL%"=="A" set "SEL=1 2 3 4 5 6 7 8 9 10 11 12"
+if /i "%SEL%"=="A" set "SEL=1 2 3 4 5 6 7 8 9 10 11 12 13"
 :chosen
 set "SEL= %SEL% "
 
@@ -171,7 +171,7 @@ echo    %GREY%------------------------------------------------------------------
 echo.
 echo    %WHITE%Next%X%
 echo      %RED%1%X%  If ComfyUI is open, press %WHITE%R%X% in it, or start it the way you always do
-echo      %RED%2%X%  Open %WHITE%RedNodeStudio_V1.6%X% from Templates, then press %WHITE%Generate%X%
+echo      %RED%2%X%  Open %WHITE%RedNode_Studio_v1.8%X% from Templates, then press %WHITE%Generate%X%
 goto :finish
 
 REM ---- one file ---------------------------------------------------------------------
@@ -298,10 +298,11 @@ exit /b
 
 REM ---- the menu: ::G~number~section~title~MB~license or page --------------------------
 ::G~1~MODELS~Krea 2 Turbo, official - the model, its text encoder and VAE~18980~Krea 2 license: huggingface.co/krea/Krea-2-Turbo
-::G~2~MODELS~Qwen Image 2.1 - a second rig, with its own encoder and VAE~24260~Qwen research license: huggingface.co/Qwen/Qwen-Image-2.1
+::G~2~MODELS~Qwen Image 2.1 - a second rig, with its own encoder and VAE~16951~Qwen research license: huggingface.co/Qwen/Qwen-Image-2.1
 ::G~3~MODELS~PornMaster Krea 2 - the workflow's mix rig, from Civitai~19430~Its creator's terms: civitai.com/models/2735032
 ::G~4~MODELS~JANKU Illustrious - the SDXL rig, from Civitai~6780~Its creator's terms: civitai.com/models/1277670
 ::G~5~MODELS~ZTurbo - DarkBeast Z-Image Turbo, its abliterated encoder and the UltraFlux VAE~33000~Apache 2.0: GuangyuanSD, IIEleven11, Owen777 on Hugging Face
+::G~13~MODELS~MOSS Remake - a MOSS-Image model, its encoder and VAE, my Look LoRA and the two style LoRAs~23761~MOSS-Image terms: huggingface.co/Comfy-Org/MOSS-Image. Ray Moss Artshoot, MeIoN and the Realism slider: each creator's terms on Civitai
 ::G~6~LORAS~The workflow's LoRA set - Identity Edit, Filter Bypass, Refusal Reduction~1860~Each from its author, under its own terms
 ::G~7~LORAS~Anything2Real - the LoRA the Re-render tab converts with~230~Apache 2.0: huggingface.co/WarmBloodAban/Krea2_Anything2RealCharacters
 ::G~8~LORAS~Camera and light LoRAs - zoom, height, orbit and back, brightness and colour temperature~180~RedNode camera LoRAs on GitHub; Loraholic and iamddtla on Civitai, each under its own terms
@@ -314,7 +315,7 @@ REM ---- the files: ::M~group~folder~save as~hf/civ/civkey~url~MB~page ---------
 ::M~1~diffusion_models~krea2_turbo_int8_convrot.safetensors~hf~https://huggingface.co/Comfy-Org/Krea-2/resolve/main/diffusion_models/krea2_turbo_int8_convrot.safetensors~13490~-
 ::M~1~text_encoders~qwen3vl_4b_fp8_scaled.safetensors~hf~https://huggingface.co/Comfy-Org/Krea-2/resolve/main/text_encoders/qwen3vl_4b_fp8_scaled.safetensors~5240~-
 ::M~1~vae~qwen_image_vae.safetensors~hf~https://huggingface.co/Comfy-Org/Krea-2/resolve/main/vae/qwen_image_vae.safetensors~250~-
-::M~2~diffusion_models~qwen_image_2.1_bf16.safetensors~hf~https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/diffusion_models/qwen_image_2.1_bf16.safetensors~14230~-
+::M~2~diffusion_models~qwen_image_2.1_int8_convrot.safetensors~hf~https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/diffusion_models/qwen_image_2.1_int8_convrot.safetensors~6921~-
 ::M~2~text_encoders~qwen3vl_8b_int8_convrot.safetensors~hf~https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors~9350~-
 ::M~2~vae~qwen_image_2.1_vae_bf16.safetensors~hf~https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors~680~-
 ::M~3~diffusion_models~pornmasterKrea2_v2TurboInt8.safetensors~civkey~https://civitai.com/api/download/models/3119653~13800~https://civitai.com/models/2735032?modelVersionId=3119653
@@ -324,6 +325,12 @@ REM ---- the files: ::M~group~folder~save as~hf/civ/civkey~url~MB~page ---------
 ::M~5~diffusion_models~darkBeast_darkblitz6Beyondnsfw.safetensors~hf~https://huggingface.co/GuangyuanSD/REDCraft-DarkBeast-Z-Image-TURBO/resolve/main/DarkBeast-ZImageTurbo/DarkBeastZ6-BlitZ-F32-ComfyUI.safetensors~24620~-
 ::M~5~text_encoders~Qwen3-4B-abliterated_dark.safetensors~hf~https://huggingface.co/IIEleven11/Qwen3-4B-abliterated_dark/resolve/main/Qwen3-4B-abliterated_dark.safetensors~8045~-
 ::M~5~vae~UltraFlux.safetensors~hf~https://huggingface.co/Owen777/UltraFlux-v1/resolve/main/vae/diffusion_pytorch_model.safetensors~335~-
+::M~13~diffusion_models~Ray Moss Artshoot v1 int8convrot.safetensors~civkey~https://civitai.com/api/download/models/3455536~4853~https://civitai.com/models/3018302?modelVersionId=3455536
+::M~13~text_encoders~qwen3.5_9b_bf16.safetensors~hf~https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/text_encoders/qwen3.5_9b_bf16.safetensors~18412~-
+::M~13~vae~flux2-vae.safetensors~hf~https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/vae/flux2-vae.safetensors~321~-
+::M~13~loras~moss_remake_v1.safetensors~hf~https://github.com/RedNodeAI/ComfyUI-RedNodeStudio/releases/download/v1.8.0/moss_remake_v1.safetensors~142~-
+::M~13~loras~MeIoN_MOSS.safetensors~civ~https://civitai.com/api/download/models/3423430~31~https://civitai.com/models/2798280?modelVersionId=3423430
+::M~13~loras~PornMaster_Moss_Realism_slider_V1.safetensors~civkey~https://civitai.com/api/download/models/3415845~2~https://civitai.com/models/3010059?modelVersionId=3415845
 ::M~6~loras~krea2_identity_edit_v1_2.safetensors~hf~https://huggingface.co/conradlocke/krea2-identity-edit/resolve/main/krea2_identity_edit_v1_2.safetensors~1828~-
 ::M~6~loras~krea2filterbypass3.safetensors~civkey~https://civitai.com/api/download/models/3067151~1~https://civitai.com/models/2728234?modelVersionId=3067151
 ::M~6~loras~Krea2_TextFusion_Refusal_Reduction.safetensors~civkey~https://civitai.com/api/download/models/3125118~27~https://civitai.com/models/2775340?modelVersionId=3125118

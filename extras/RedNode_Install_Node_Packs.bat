@@ -240,7 +240,7 @@ if defined DESKTOP (
 ) else (
   echo      %RED%1%X%  Start ComfyUI with %WHITE%run_nvidia_gpu.bat%X% in this folder
 )
-echo      %RED%2%X%  In ComfyUI open %WHITE%Templates%X%, then %WHITE%RedNode Studio%X%, then %WHITE%RedNodeStudio_V1.6%X%
+echo      %RED%2%X%  In ComfyUI open %WHITE%Templates%X%, then %WHITE%RedNode Studio%X%, then %WHITE%RedNode_Studio_v1.8%X%
 echo.
 
 REM SAM3 imports Triton without listing it, so on a Python without Triton it does not load.

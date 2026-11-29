@@ -4,7 +4,7 @@ New versions go at the top. The release action reads the section matching the
 pyproject version and puts it on the GitHub release, so the bold version line
 format matters: **version** then a date, notes below until the next bold line.
 
-**1.8.0** - 2026-10-27
+**1.8.0** - 2026-11-29
 
 ### Added
 
@@ -52,6 +52,10 @@ format matters: **version** then a date, notes below until the next bold line.
 - Run page: right-click a finished picture for Run Post On This Picture, with the current Post
   settings even when Post is off.
 - Save panel: Copy Folder copies the save folder as a full path with the drive.
+- The shipped workflow is now RedNode_Studio_v1.8, in place of RedNodeStudio_V1.7, with a MOSS Image rig
+  among its rigs.
+- Model downloader: pick 13, MOSS Remake, fetches a MOSS-Image model, its text encoder and VAE, the Look
+  LoRA and the two style LoRAs. Pick 2 now fetches the smaller int8 Qwen 2.1 file the workflow uses.
 - Paint tab: a Result box under Mask state. Save and Post + Save moved there from the corner of the
   result pane, joined by Send to Detailer, the Detailer tab's passes on the result, and Send to
   Upscale, the Upscale tab's method on it. The picture a send makes comes back to the result pane.
@@ -59,6 +63,8 @@ format matters: **version** then a date, notes below until the next bold line.
 ### Fixed
 
 - LoRA lists fill when the workflow loads, without pressing R.
+- The shipped workflow no longer carries the run history and the Shelf pictures of the computer it was
+  saved on.
 - Settings: the Clear caches button follows the theme again on ComfyUI frontend 1.59, which dropped
   the styles it relied on. Thanks to AhuiCode for the fix.
 - Live preview: a model without a tiny preview decoder (MOSS-Image) shows a soft colour wash instead
