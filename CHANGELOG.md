@@ -38,6 +38,8 @@ format matters: **version** then a date, notes below until the next bold line.
   Img2Img batch to its Queue.
 - Upscale: Add To Queue under Run this Image puts the one picture on the Queue, on the Single image
   and Editor source views.
+- Batch folders: a second drop or folder adds to the batch instead of replacing it, and a picture
+  already in the batch is skipped. Clear starts a new one.
 - Detailer: a MOSS Mood toggle on a pass. On a MOSS-Image rig the pass renders with the MOSS Remake
   tab's selected pictures and settings, whether or not that tab is on, with the pass's own prompt.
 - Models tab: MOSS-Image as a one-click family on Setup, its files found by name.
@@ -60,6 +62,10 @@ format matters: **version** then a date, notes below until the next bold line.
   of a field of dots.
 - Batch strips load small thumbnails instead of the full pictures, upright by EXIF.
 - A folder on another drive is refused with a clear message instead of an error.
+- Batch folders and queues survive a workflow switch. A queue that is running carries on and the
+  node shows it again when you come back.
+- Post FX node: applying a Look re-reads the node's own settings. It went through the Workspace's
+  reader before, which turned the node's settings into a whole Workspace's.
 - Sampler profiles keep their Skip Layer Guidance settings, and Paint Out carries the rig's shift and
   Skip Layer Guidance.
 
