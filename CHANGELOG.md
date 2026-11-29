@@ -59,6 +59,8 @@ format matters: **version** then a date, notes below until the next bold line.
 ### Fixed
 
 - LoRA lists fill when the workflow loads, without pressing R.
+- Settings: the Clear caches button follows the theme again on ComfyUI frontend 1.59, which dropped
+  the styles it relied on. Thanks to AhuiCode for the fix.
 - Live preview: a model without a tiny preview decoder (MOSS-Image) shows a soft colour wash instead
   of a field of dots.
 - Batch strips load small thumbnails instead of the full pictures, upright by EXIF.
