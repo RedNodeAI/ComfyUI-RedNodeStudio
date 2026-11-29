@@ -452,6 +452,8 @@ gallery for the gallery menu.
 
 **MOSS Remake**, the tab under Krea 2 Identity. Picture in, picture out on a MOSS-Image rig: the
 picture's look, pose and scene are carried into a new render by my Look LoRA, `moss_remake_v1`.
+Download [moss_remake_v1.safetensors](https://github.com/RedNodeAI/ComfyUI-RedNodeStudio/releases/download/v1.8.0/moss_remake_v1.safetensors)
+from the 1.8.0 release and put it in `models/loras`.
 Look Strength is a copy-to-new dial: about 0.3 copies closely, 0.35 to 0.45 remakes the picture in
 a new drawing, 0.65 and up lets the prompt lead, and 1.0 with Hold Until 1.0 lets a place you write
 replace the background. Quick Settings set both dials in one click. The Realism and Anime toggles
@@ -958,6 +960,12 @@ goes. ComfyUI Manager installs the packs; the files are yours to fetch.
 The identity edit LoRA only behaves on the official Krea 2 Turbo; on other Krea 2 checkpoints the face
 drifts. Keep one rig on the official Turbo and point the face passes at it: a Detailer card names its
 rig, so the rest of the picture can render on any model and the face still lands on Turbo.
+
+### MOSS Remake
+
+| File | Goes in | Where from |
+|---|---|---|
+| `moss_remake_v1.safetensors`, my Look LoRA | `models/loras` | [v1.8.0 release](https://github.com/RedNodeAI/ComfyUI-RedNodeStudio/releases/download/v1.8.0/moss_remake_v1.safetensors) |
 
 ### Camera and light sliders
 

@@ -11,6 +11,7 @@ format matters: **version** then a date, notes below until the next bold line.
 - MOSS Remake, picture in, picture out on MOSS-Image. The picture's look, pose and scene are carried
   into a new render by my Look LoRA, moss_remake_v1. A tab under Krea 2 Identity on the Workspace,
   and a RedNode MOSS Remake node with the same controls for plain graphs.
+  - The LoRA is a file on this release, moss_remake_v1.safetensors. Put it in models/loras.
   - Look Strength is a copy-to-new dial. Quick Settings set it with Hold Until in one click: Close
     Copy, Remake, Prompt Leads, Prompt Pose, New Location, or Custom.
   - Realism and Anime toggles, each a style LoRA, its strength and words before the prompt. A LoRA
