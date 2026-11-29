@@ -21,6 +21,7 @@ Nothing here is ever fatal. A failed send is a missing line on a panel, never a
 failed render.
 """
 
+from ..core.paths import safe_text as _safe_text
 import functools
 import threading
 import time
@@ -348,7 +349,7 @@ def tracked(key, label):
             try:
                 out = fn(*a, **kw)
             except Exception as exc:
-                end(key, label, "error", error=str(exc)[:200])
+                end(key, label, "error", error=_safe_text(exc)[:200])
                 raise
             finally:
                 _settle()

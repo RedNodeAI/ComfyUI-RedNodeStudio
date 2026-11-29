@@ -25,6 +25,7 @@ can describe, and at 3.3 GB it would compete with the renderer for VRAM to do a 
 52 MB model already does. It belongs behind a text box, not behind this button.
 """
 
+from ..core.paths import safe_text as _safe_text
 import os
 import time
 
@@ -375,10 +376,10 @@ try:
         try:
             name, covered, used = auto_mask(source, want)
         except ValueError as e:
-            return web.json_response({"error": str(e)}, status=400)
+            return web.json_response({"error": _safe_text(e)}, status=400)
         except Exception as e:
             return web.json_response(
-                {"error": f"the segmenter failed ({e})"}, status=500)
+                {"error": f"the segmenter failed ({_safe_text(e)})"}, status=500)
         print(f"[RedNode Paint] auto {want} mask for {source}: {name} "
               f"({covered * 100:.0f}% of the frame is subject, via {used})", flush=True)
         return web.json_response({"mask": name, "subject": covered, "used": used})
@@ -396,9 +397,9 @@ try:
         try:
             entry, covered = cut_out(source, mask_name, bool(data.get("invert")))
         except ValueError as e:
-            return web.json_response({"error": str(e)}, status=400)
+            return web.json_response({"error": _safe_text(e)}, status=400)
         except Exception as e:
-            return web.json_response({"error": f"the cut failed ({e})"}, status=500)
+            return web.json_response({"error": f"the cut failed ({_safe_text(e)})"}, status=500)
         print(f"[RedNode Paint] cut {entry['subfolder']}/{entry['filename']} "
               f"({covered * 100:.0f}% of the frame kept, the rest transparent)",
               flush=True)

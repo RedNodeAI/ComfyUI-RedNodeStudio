@@ -20,6 +20,7 @@ Two other measured facts shape the design:
     "Sitting on the green cutting mat in the middle of the bench, a camera" did not.
 """
 
+from ..core.paths import safe_text as _safe_text
 import json
 import os
 
@@ -767,7 +768,7 @@ try:
             with open(_user_preset_path(), "w", encoding="utf-8") as f:
                 json.dump(users, f, indent=1)
         except Exception as exc:
-            return web.json_response({"error": str(exc)}, status=500)
+            return web.json_response({"error": _safe_text(exc)}, status=500)
         return web.json_response({"ok": True, "user": sorted(users)})
 
     @PromptServer.instance.routes.get("/rednode/frame_snippets")
@@ -784,9 +785,9 @@ try:
             names = save_snippet(str(data.get("section") or ""), data.get("name"),
                                  data.get("value"), delete=data.get("action") == "delete")
         except ValueError as exc:
-            return web.json_response({"error": str(exc)}, status=400)
+            return web.json_response({"error": _safe_text(exc)}, status=400)
         except Exception as exc:
-            return web.json_response({"error": str(exc)}, status=500)
+            return web.json_response({"error": _safe_text(exc)}, status=500)
         return web.json_response({"ok": True, "names": names})
 
     @PromptServer.instance.routes.get("/rednode/prompt_frame_presets")
@@ -835,7 +836,7 @@ try:
                 surroundings_in=str(data.get("surroundings_in") or ""),
                 light_and_colour_in=str(data.get("light_and_colour_in") or ""))
         except Exception as exc:
-            return web.json_response({"error": str(exc)}, status=400)
+            return web.json_response({"error": _safe_text(exc)}, status=400)
         return web.json_response({"prompt": prompt, "notice": notice,
                                   "words": len(prompt.split())})
 except Exception:  # no server (tests, headless import)

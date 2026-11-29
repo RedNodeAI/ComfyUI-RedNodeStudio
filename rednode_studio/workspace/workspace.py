@@ -24,6 +24,7 @@ The `config` widget is plain JSON and the single source of truth; the panel abov
 it, and it is hand-editable if the UI is ever unavailable.
 """
 
+from ..core.paths import safe_text as _safe_text
 import hashlib
 from ..core.overrides import env as _env
 import random as _random
@@ -701,9 +702,12 @@ def _file_gb(folders, name):
         import folder_paths
     except Exception:
         return 0.0
+    from ..core.paths import listed
     for f in folders:
         try:
-            p = folder_paths.get_full_path(f, name)
+            # a name is sized only when ComfyUI itself lists it in that folder
+            known = listed(f, name)
+            p = folder_paths.get_full_path(f, known) if known else None
         except Exception:
             p = None
         if p and os.path.isfile(p):
@@ -718,7 +722,17 @@ def _vosr2_gb(bundle):
     the pass would download it on first run rather than fail."""
     try:
         import folder_paths
-        root = os.path.join(folder_paths.models_dir, "vosr2", bundle or "VOSR2")
+        from ..core.paths import inside
+        bundle = str(bundle or "VOSR2")
+        base = os.path.join(folder_paths.models_dir, "vosr2")
+        # the bundle is ONE folder name under models/vosr2. The value comes from a workflow or a request, so a
+        # path, a drive letter or a climb is not looked at: nothing outside that folder is ever walked
+        if (bundle != os.path.basename(bundle) or bundle in (".", "..") or ":" in bundle
+                or len(bundle) > 120):
+            return 6.5
+        root = os.path.join(base, bundle)
+        if not inside(root, base):
+            return 6.5
         if os.path.isdir(root):
             total = 0
             for dirpath, dirnames, names in os.walk(root):
@@ -2837,7 +2851,7 @@ def _load_active_rig(cfg, name="", prompt=None):
         print("[RedNode Workspace] the Models tab could not load %r: %s"
               % (rig["name"] or key, exc), flush=True)
         RIG_LOAD_ERROR["text"] = str(exc)
-        _rev.end("rig:" + rig["name"], "Load %s" % rig["name"], "error", error=str(exc)[:200])
+        _rev.end("rig:" + rig["name"], "Load %s" % rig["name"], "error", error=_safe_text(exc)[:200])
         return rig["name"], None, None, None
     _RIG_CACHE["slots"].insert(0, {"key": key, "model": model, "clip": clip,
                                    "vae": vae, "name": rig["name"]})
@@ -3002,6 +3016,10 @@ def _inside_dir(path, root):
         pathn = os.path.normcase(os.path.abspath(path))
         if pathn == rootn or pathn.startswith(rootn + os.sep):
             return True
+        # a network name is refused BEFORE links are followed: resolving \\host\share makes this computer call
+        # that host, and the answer could only ever be "outside"
+        if os.path.splitdrive(pathn)[0].startswith("\\\\"):
+            return False
         rootr = os.path.normcase(os.path.realpath(root))
         realp = os.path.normcase(os.path.realpath(path))
         return realp == rootr or realp.startswith(rootr + os.sep)
@@ -4060,7 +4078,7 @@ class RedNodeStudioWorkspace:
                       "(%d x %d)" % (ed_img.shape[0], "the studio" if _cams else "the bands",
                                      ed_img.shape[2], ed_img.shape[1]), flush=True)
             except Exception as exc:
-                _run.end("reangle", "Re-angle", "error", error=str(exc)[:200])
+                _run.end("reangle", "Re-angle", "error", error=_safe_text(exc)[:200])
                 print("[RedNode Workspace] re-angle failed: %s; the run carries on without it"
                       % exc, flush=True)
         # REALISM: an illustration becomes a photograph, through the workflow's
@@ -4080,7 +4098,7 @@ class RedNodeStudioWorkspace:
                 print("[RedNode Workspace] realism: the picture is now a photograph "
                       "(%d x %d)" % (ed_img.shape[2], ed_img.shape[1]), flush=True)
             except Exception as exc:
-                _run.end("realism", "Re-render", "error", error=str(exc)[:200])
+                _run.end("realism", "Re-render", "error", error=_safe_text(exc)[:200])
                 print("[RedNode Workspace] realism failed: %s; the run carries on without it"
                       % exc, flush=True)
         # SWAP: the Subject onto the person in the
@@ -4121,7 +4139,7 @@ class RedNodeStudioWorkspace:
                                                         _sw["reference"], ed_img.shape[2],
                                                         ed_img.shape[1]), flush=True)
                 except Exception as exc:
-                    _run.end("swap", "Swap", "error", error=str(exc)[:200])
+                    _run.end("swap", "Swap", "error", error=_safe_text(exc)[:200])
                     print("[RedNode Workspace] swap failed: %s; the run carries on without it"
                           % exc, flush=True)
 
@@ -5790,7 +5808,7 @@ class RedNodeStudioWorkspace:
                 print("[RedNode Workspace] %s: %d steps at denoise %.2f"
                       % (label.lower(), int(rig_steps), dn), flush=True)
             except Exception as exc:
-                _run.end(key, label, "error", error=str(exc)[:200])
+                _run.end(key, label, "error", error=_safe_text(exc)[:200])
                 print("[RedNode Workspace] %s failed: %s; the edited picture is kept"
                       % (label.lower(), exc), flush=True)
 
@@ -5837,7 +5855,7 @@ class RedNodeStudioWorkspace:
                       % (_reshot.shape[0], _reshot.shape[2], _reshot.shape[1]), flush=True)
                 rig_image = _reshot
             except Exception as exc:
-                _run.end("reangle", "Re-angle", "error", error=str(exc)[:200])
+                _run.end("reangle", "Re-angle", "error", error=_safe_text(exc)[:200])
                 print("[RedNode Workspace] re-angle failed: %s; the render is kept as it is"
                       % exc, flush=True)
             if not (_sw.get("on") and _sw.get("target") == "render"):
@@ -5869,7 +5887,7 @@ class RedNodeStudioWorkspace:
                 print("[RedNode Workspace] realism: the render is now a photograph "
                       "(%d x %d)" % (rig_image.shape[2], rig_image.shape[1]), flush=True)
             except Exception as exc:
-                _run.end("realism", "Re-render", "error", error=str(exc)[:200])
+                _run.end("realism", "Re-render", "error", error=_safe_text(exc)[:200])
                 print("[RedNode Workspace] realism failed: %s; the render is kept as it is"
                       % exc, flush=True)
 
@@ -5901,7 +5919,7 @@ class RedNodeStudioWorkspace:
                           flush=True)
                     rig_image = _swapped
                 except Exception as exc:
-                    _run.end("swap", "Swap", "error", error=str(exc)[:200])
+                    _run.end("swap", "Swap", "error", error=_safe_text(exc)[:200])
                     print("[RedNode Workspace] swap failed: %s; the render is kept as it is"
                           % exc, flush=True)
                 _edit_off()
@@ -6413,7 +6431,7 @@ try:
         _ok, _note = autoprompt.ollama_status()
         return web.json_response({
             "ollama": bool(models), "models": models,
-            "ollama_note": _note, "ollama_url": url,
+            "ollama_note": _note,
             # for the panel's VRAM estimates
             "ollama_sizes": sizes,
             "engine_defaults": autoprompt.engine_defaults(),
@@ -6445,7 +6463,7 @@ try:
                 "estimate": est, "card": _vh.card_gb(cfg), "limit": lim,
                 "mode": _vh.hold_mode(cfg), "hold": hold, "why": why})
         except Exception as e:
-            return web.json_response({"error": str(e)}, status=400)
+            return web.json_response({"error": _safe_text(e)}, status=400)
 
     @PromptServer.instance.routes.post("/rednode/autoprompt_run")
     async def _rednode_autoprompt_run(request):
@@ -6468,7 +6486,7 @@ try:
                 str(data.get("mode") or "") or None)
             return web.json_response(result)
         except Exception as e:
-            return web.json_response({"error": str(e)}, status=400)
+            return web.json_response({"error": _safe_text(e)}, status=400)
         finally:
             _standalone_busy["on"] = False
 
@@ -6492,18 +6510,22 @@ try:
         try:
             path = _filepath(entry)
         except ValueError as exc:
-            return web.json_response({"error": str(exc)}, status=404)
+            return web.json_response({"error": _safe_text(exc)}, status=404)
         roots = [folder_paths.get_input_directory(), folder_paths.get_output_directory()]
         if not any(_inside_dir(path, r) for r in roots):
             return web.json_response(
                 {"error": "that picture is outside ComfyUI's input and output folders"},
                 status=403)
+        # a caption is written beside a PICTURE: any other file there is not a reason to write a .txt
+        if os.path.splitext(path)[1].lower() not in (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif",
+                                                     ".tif", ".tiff"):
+            return web.json_response({"error": "that is not a picture"}, status=400)
         txt = os.path.splitext(path)[0] + ".txt"
         try:
             with open(txt, "w", encoding="utf-8") as fh:
                 fh.write(text)
         except OSError as exc:
-            return web.json_response({"error": str(exc)}, status=500)
+            return web.json_response({"error": _safe_text(exc)}, status=500)
         return web.json_response({"written": os.path.basename(txt)})
 
     @PromptServer.instance.routes.get("/rednode/image_prompts")
@@ -6514,7 +6536,7 @@ try:
         try:
             path = _filepath(entry)
         except ValueError as e:
-            return web.json_response({"error": str(e)}, status=404)
+            return web.json_response({"error": _safe_text(e)}, status=404)
         if not _inside_input(path):
             return web.json_response(
                 {"error": "that path is outside the input folder"}, status=403)
@@ -6580,7 +6602,7 @@ try:
         try:
             got = postprocess.auto_white_balance(method=method)
         except ValueError as exc:
-            return web.json_response({"error": str(exc)}, status=404)
+            return web.json_response({"error": _safe_text(exc)}, status=404)
         except Exception as exc:
             print("[RedNode Post] auto white balance failed: %s" % exc, flush=True)
             return web.json_response({"error": "could not measure that frame"}, status=500)
@@ -6622,7 +6644,7 @@ try:
             else:
                 return web.json_response({"error": "unknown action"}, status=400)
         except ValueError as e:
-            return web.json_response({"error": str(e)}, status=400)
+            return web.json_response({"error": _safe_text(e)}, status=400)
         return web.json_response({
             "presets": postprocess.looks_list(),
             "last_thumb": postprocess.LAST_THUMB["uri"],
@@ -6634,7 +6656,7 @@ try:
         try:
             return web.json_response(postprocess.model_status())
         except Exception as e:
-            return web.json_response({"error": str(e)}, status=500)
+            return web.json_response({"error": _safe_text(e)}, status=500)
 
     @PromptServer.instance.routes.get("/rednode/post_orders")
     async def _rednode_post_orders(request):
@@ -6656,7 +6678,7 @@ try:
             else:
                 return web.json_response({"error": "unknown action"}, status=400)
         except ValueError as e:
-            return web.json_response({"error": str(e)}, status=400)
+            return web.json_response({"error": _safe_text(e)}, status=400)
         orders = postprocess.load_orders()
         return web.json_response({"orders": [{"name": n, "ids": ids}
                                              for n, ids in sorted(orders.items())]})
@@ -6680,7 +6702,7 @@ try:
             else:
                 return web.json_response({"error": "unknown action"}, status=400)
         except ValueError as e:
-            return web.json_response({"error": str(e)}, status=400)
+            return web.json_response({"error": _safe_text(e)}, status=400)
         return web.json_response({"prompts": load_vision_prompts(),
                                   "builtin": sorted(VISION_PROMPTS)})
 
@@ -6704,7 +6726,7 @@ try:
             else:
                 return web.json_response({"error": "unknown action"}, status=400)
         except ValueError as e:
-            return web.json_response({"error": str(e)}, status=400)
+            return web.json_response({"error": _safe_text(e)}, status=400)
         return web.json_response({"prompts": load_caption_instructions(),
                                   "builtin": sorted(CAPTION_INSTRUCTIONS)})
 
@@ -6732,7 +6754,7 @@ try:
             else:
                 return web.json_response({"error": "unknown action"}, status=400)
         except ValueError as e:
-            return web.json_response({"error": str(e)}, status=400)
+            return web.json_response({"error": _safe_text(e)}, status=400)
         return web.json_response({"presets": sorted(load_presets())})
 
     @PromptServer.instance.routes.post("/rednode/schedule_preview")
@@ -6745,7 +6767,7 @@ try:
             cfg = parse_config(json.dumps(data.get("config") or {}))
             page = "i2i" if data.get("page") == "i2i" else "latent"
         except Exception as e:
-            return web.json_response({"error": "bad request body: %s" % e}, status=400)
+            return web.json_response({"error": "bad request body: %s" % _safe_text(e)}, status=400)
         def work():
             out = schedule_preview(cfg, page)
             if out.get("loaded") and data.get("denoise") is not None:

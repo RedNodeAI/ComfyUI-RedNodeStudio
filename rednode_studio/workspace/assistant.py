@@ -4,6 +4,7 @@ Nothing here writes a setting. The context builder is pure, the edit planner
 returns a before and an after, and the panel applies what you press Apply on.
 """
 
+from ..core.paths import safe_text as _safe_text
 import asyncio
 import json
 import math
@@ -868,7 +869,7 @@ if PromptServer is not None and getattr(PromptServer, "instance", None) is not N
             return web.json_response({**build_context(snapshot), "target": snapshot["target"],
                                       "taken_at": snapshot["taken_at"]})
         except (ValueError, TypeError, KeyError) as e:
-            return web.json_response({"error": str(e)}, status=400)
+            return web.json_response({"error": _safe_text(e)}, status=400)
 
     @PromptServer.instance.routes.get("/rednode/assistant/models")
     async def assistant_models(request):
@@ -879,7 +880,7 @@ if PromptServer is not None and getattr(PromptServer, "instance", None) is not N
             models = await asyncio.to_thread(autoprompt.ollama_models, url)
             return web.json_response({"models": models, "note": "" if models else "No local Ollama models available."})
         except ValueError as e:
-            return web.json_response({"error": str(e)}, status=400)
+            return web.json_response({"error": _safe_text(e)}, status=400)
 
     @PromptServer.instance.routes.post("/rednode/assistant/chat")
     async def assistant_chat(request):
@@ -901,4 +902,4 @@ if PromptServer is not None and getattr(PromptServer, "instance", None) is not N
                 _busy = False
             return web.json_response(result)
         except (ValueError, TypeError, KeyError) as e:
-            return web.json_response({"error": str(e)}, status=400)
+            return web.json_response({"error": _safe_text(e)}, status=400)

@@ -19,6 +19,7 @@ leaves the decision alone.
 Measured behaviour behind the constants is in the hub's HERO_CREATOR.md.
 """
 
+from ..core.paths import safe_text as _safe_text
 import contextlib
 import hashlib
 import io
@@ -592,9 +593,9 @@ try:
                                       bool(data.get("enlarge", True)),
                                       bool(data.get("rebuild")))
         except ValueError as e:
-            return web.json_response({"error": str(e)}, status=400)
+            return web.json_response({"error": _safe_text(e)}, status=400)
         except Exception as e:
-            return web.json_response({"error": "the hero failed (%s)" % e}, status=500)
+            return web.json_response({"error": "the hero failed (%s)" % _safe_text(e)}, status=500)
         if not report.get("reused"):
             print("[RedNode Hero] %s/%s %s, %d px%s"
                   % (entry["subfolder"], entry["filename"], report["route"],
@@ -622,9 +623,9 @@ try:
                                        int(data.get("max_side") or 0),
                                        str(data.get("look_model") or ""))
         except ValueError as e:
-            return web.json_response({"error": str(e)}, status=400)
+            return web.json_response({"error": _safe_text(e)}, status=400)
         except Exception as e:
-            return web.json_response({"error": "the render failed (%s)" % e}, status=500)
+            return web.json_response({"error": "the render failed (%s)" % _safe_text(e)}, status=500)
         print("[RedNode Hero] %s/%s front-on render from a %s px crop"
               % (entry["subfolder"], entry["filename"], report.get("from_crop")),
               flush=True)
@@ -648,9 +649,9 @@ try:
                                       int(data.get("seed") or 0),
                                       bool(data.get("override")))
         except ValueError as e:
-            return web.json_response({"error": str(e)}, status=400)
+            return web.json_response({"error": _safe_text(e)}, status=400)
         except Exception as e:
-            return web.json_response({"error": "the change failed (%s)" % e}, status=500)
+            return web.json_response({"error": "the change failed (%s)" % _safe_text(e)}, status=500)
         print("[RedNode Hero] %s/%s edit: %s"
               % (entry["subfolder"], entry["filename"], report.get("extra")), flush=True)
         return web.json_response({"result": entry, "report": report})
@@ -679,6 +680,10 @@ try:
                 continue
             def one(rec):
                 if not rec or not rec.get("filename"):
+                    return None
+                if (not isinstance(rec["filename"], str)
+                        or rec["filename"] != os.path.basename(rec["filename"])
+                        or rec["filename"] in (".", "..") or ":" in rec["filename"]):
                     return None
                 # only what is still THERE: a note outliving its picture would
                 # put a dead slot on the card
@@ -714,7 +719,7 @@ try:
             if os.path.isfile(path):
                 os.remove(path)
         except Exception as e:
-            return web.json_response({"error": "could not delete it (%s)" % e},
+            return web.json_response({"error": "could not delete it (%s)" % _safe_text(e)},
                                      status=500)
         man = read_manifest(sub)
         if man:

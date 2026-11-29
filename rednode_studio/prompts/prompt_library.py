@@ -9,6 +9,7 @@ A small HTTP API (/rednode/prompts) lets the frontend list/save/delete keywords 
 manager node and the box highlighter stay in sync with the file.
 """
 
+from ..core.paths import safe_text as _safe_text
 import json
 import os
 import re
@@ -146,7 +147,7 @@ try:
             elif action != "list":
                 return web.json_response({"error": "unknown action"}, status=400)
         except ValueError as e:
-            return web.json_response({"error": str(e)}, status=400)
+            return web.json_response({"error": _safe_text(e)}, status=400)
         return web.json_response({"keywords": load_library()})
 
 except Exception as e:  # server/aiohttp unavailable (e.g. standalone tests)

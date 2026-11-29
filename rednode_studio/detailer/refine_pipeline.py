@@ -28,6 +28,8 @@ and passes the image through, because a silent no-op teaches the wrong lesson an
 hard error kills a queue over an optional dependency.
 """
 
+from ..core.paths import listed as _listed
+from ..core.paths import safe_text as _safe_text
 import json
 import re
 
@@ -1118,6 +1120,10 @@ def _sam3_mask(image, target, threshold, sam_model="", precision=""):
             if (spec and isinstance(spec[0], list) and spec[0]
                     and lkw.get(key) not in spec[0]):
                 lkw[key] = spec[0][0]
+            elif spec and not isinstance(spec[0], list) and key in lkw and lkw[key] == sam_model and sam_model:
+                # the loader does not publish its choices as a list: a name from the workflow is not
+                # passed on unchecked, the loader keeps its own default
+                lkw[key] = _defaults_for(loader_cls).get(key, lkw[key])
         # ONE load per model choice, not one per pass: SAM3 is a full checkpoint
         # off disk, and three face passes were three multi-second reloads
         ckey = json.dumps(lkw, sort_keys=True, default=str)
@@ -2402,7 +2408,8 @@ def _pass_lora(model, name, strength):
     import folder_paths
     lora = _PASS_LORA_CACHE.get(name)
     if lora is None:
-        path = folder_paths.get_full_path("loras", name)
+        known = _listed("loras", name)                 # only a file ComfyUI lists under loras is opened
+        path = folder_paths.get_full_path("loras", known) if known else None
         if not path:
             raise FileNotFoundError("%s is not in the loras folder" % name)
         lora = comfy.utils.load_torch_file(path, safe_load=True)
@@ -2472,7 +2479,7 @@ try:
             with open(_presets_path(make=True), "w", encoding="utf-8") as f:
                 json.dump(presets, f, indent=1)
         except OSError as e:
-            return web.json_response({"error": str(e)}, status=500)
+            return web.json_response({"error": _safe_text(e)}, status=500)
         return web.json_response({"presets": presets})
 except Exception as _e:
     print(f"[RedNode Detailer] preset routes not registered: {_e}", flush=True)

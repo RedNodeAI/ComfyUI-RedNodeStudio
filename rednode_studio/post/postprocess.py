@@ -2323,11 +2323,12 @@ def model_status():
         "depth": {"ready": bool(estimators), "estimators": estimators,
                   "labels": {k: DEPTH_LABELS.get(k, k) for k in estimators},
                   "weights": weights, "pack": "comfyui_controlnet_aux",
-                  "where": ckpts or "comfyui_controlnet_aux/ckpts, once the pack is installed",
+                  "where": ("custom_nodes/comfyui_controlnet_aux/ckpts" if ckpts
+                            else "comfyui_controlnet_aux/ckpts, once the pack is installed"),
                   "install": DEPTH_INSTALL},
         "mask": {"ready": bool(segmenters), "segmenters": segmenters,
                  "models": sorted(set(seg_models)), "pack": "comfyui-rmbg",
-                 "where": rmbg_dir or "models/RMBG, once the pack is installed",
+                 "where": "models/RMBG" if rmbg_dir else "models/RMBG, once the pack is installed",
                  "install": "Install comfyui-rmbg from the Manager. " + seg_hint
                             + " Its models download into models/RMBG the first time "
                             "they run."},

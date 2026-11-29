@@ -12,6 +12,7 @@ This module deliberately imports nothing from the rest of the pack: everything e
 imports it, and a cycle here would break the whole import.
 """
 
+from .paths import safe_text as _safe_text
 import json
 from .overrides import env as _env
 import os
@@ -130,7 +131,7 @@ try:
         try:
             freed, gone = clear_caches()
         except Exception as e:
-            return web.json_response({"error": f"could not clear them ({e})"}, status=500)
+            return web.json_response({"error": f"could not clear them ({_safe_text(e)})"}, status=500)
         return web.json_response({"freed": freed, "files": gone})
 
 except Exception as e:  # server/aiohttp unavailable (e.g. standalone tests)

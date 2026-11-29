@@ -12,6 +12,7 @@ plain JSON, so a workflow that loses the widget can still be repaired by hand.
 Scenes are stored beside the other RedNode presets in the ComfyUI user directory.
 """
 
+from ..core.paths import safe_text as _safe_text
 import json
 from ..core.overrides import env as _env
 import os
@@ -127,7 +128,7 @@ try:
             else:
                 return web.json_response({"error": "unknown action"}, status=400)
         except ValueError as e:
-            return web.json_response({"error": str(e)}, status=400)
+            return web.json_response({"error": _safe_text(e)}, status=400)
         return web.json_response({"scenes": sorted(load_scenes())})
 
 except Exception as e:  # server/aiohttp unavailable (e.g. standalone tests)

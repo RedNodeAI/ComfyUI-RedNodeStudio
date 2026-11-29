@@ -34,6 +34,8 @@ NO8D-controls LoRA stack (github.com/no8d/ComfyUI-NO8D-controls); this is an
 independent implementation.
 """
 
+from ..core.paths import listed as _listed
+from ..core.paths import safe_text as _safe_text
 import json
 from ..core.overrides import env as _env
 import os
@@ -343,7 +345,8 @@ def apply_stack(model, clip=None, preset=CUSTOM_SENTINEL, stack_json="[]", seed=
                 continue
             if not s["enabled"] or s["name"] == NO_LORA or abs(st) <= _EPS:
                 continue
-            path = folder_paths.get_full_path("loras", s["name"])
+            known = _listed("loras", s["name"])        # only a file ComfyUI lists under loras is opened
+            path = folder_paths.get_full_path("loras", known) if known else None
             if path is None:
                 missing.append(s["name"])
                 continue
@@ -445,7 +448,7 @@ try:
             else:
                 return web.json_response({"error": "unknown action"}, status=400)
         except ValueError as e:
-            return web.json_response({"error": str(e)}, status=400)
+            return web.json_response({"error": _safe_text(e)}, status=400)
         return web.json_response({"presets": sorted(load_presets())})
 
 except Exception as e:  # server/aiohttp unavailable (e.g. standalone tests)

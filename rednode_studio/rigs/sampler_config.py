@@ -17,6 +17,7 @@ types, so they connect to widget-inputs), plus the model passed through, denoise
 is_turbo BOOLEAN for driving a RedNode Switch or Router.
 """
 
+from ..core.paths import safe_text as _safe_text
 import json
 import os
 import re
@@ -307,7 +308,7 @@ try:
         try:
             save_profiles(profiles)
         except OSError as e:
-            return web.json_response({"error": str(e)}, status=500)
+            return web.json_response({"error": _safe_text(e)}, status=500)
         return web.json_response({"profiles": all_profiles(), "builtin": sorted(BUILTIN_PROFILES)})
 except Exception as _e:
     print(f"[RedNode Sampler Config] profile routes not registered: {_e}", flush=True)

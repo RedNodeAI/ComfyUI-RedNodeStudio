@@ -4,6 +4,34 @@ New versions go at the top. The release action reads the section matching the
 pyproject version and puts it on the GitHub release, so the bold version line
 format matters: **version** then a date, notes below until the next bold line.
 
+**1.8.1** - 2026-11-29
+
+A security pass. The Comfy Registry flagged 1.7.0 for path traversal and information disclosure, so I went
+through every route and every place a workflow can name a file. Nothing here changes how a render looks.
+
+### Fixed
+
+- The Detailer's VOSR2 size estimate took its bundle name as a path. A crafted workflow or a call to the
+  estimate route could make ComfyUI walk any folder on the computer and report its size. It takes one folder
+  name under models/vosr2 now, and nothing outside that folder is looked at.
+- The pack's routes no longer give out paths on your computer. A saved picture is known to the panel by its
+  place under output. The wildcard, LoRA folder, Post status and Save answers carry no full paths, and the
+  Ollama address is not sent.
+- Error messages shown in the panel have the drive and folder cut out of any path they mention.
+- A network name (two backslashes and a host) is refused before anything is resolved, on every route that
+  takes a file.
+- RedNode Save: a seed used in the file name is cleaned like every other part of the name. A keep or unkeep
+  can no longer move a file out of output. The saved list on disk is checked before it is used.
+- A LoRA or model name from a workflow or a route only ever opens a file ComfyUI itself lists in that folder.
+- Wildcard names have a length limit, and a name with a line break in it is refused.
+- A caption is only written beside a picture.
+
+### Changed
+
+- Save panel: Copy Folder copies the folder's place under output (output/drafts/...), not the full path with
+  the drive.
+- The RedNode Save node's result no longer carries the rn_path field. Nothing in the pack read it.
+
 **1.8.0** - 2026-11-29
 
 ### Added

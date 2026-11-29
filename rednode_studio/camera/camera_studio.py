@@ -15,6 +15,7 @@ that state and hands out:
 Standalone first; the panel is host-agnostic so the
 Workspace can mount it later.
 """
+from ..core.paths import safe_text as _safe_text
 import json
 from ..core.overrides import env as _env
 import math
@@ -515,7 +516,7 @@ try:
             else:
                 sets = save_user_set(name, data.get("state") or {})
         except OSError as e:
-            return web.json_response({"error": str(e)}, status=500)
+            return web.json_response({"error": _safe_text(e)}, status=500)
         return web.json_response({"mine": [{"name": k, "state": v} for k, v in sorted(sets.items())]})
 
     @PromptServer.instance.routes.post("/rednode/camera_studio_preview")

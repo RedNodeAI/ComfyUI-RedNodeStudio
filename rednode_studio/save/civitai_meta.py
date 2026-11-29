@@ -16,6 +16,7 @@ Nothing here talks to Civitai. The version id is added only when the ⓘ lookup 
 already put it in its cache.
 """
 
+from ..core.paths import listed as _listed
 import hashlib
 import json
 import os
@@ -38,7 +39,8 @@ def _full_path(kind, name):
     """The file a resource name points at, or None. Patched by the tests."""
     for folder in KIND_FOLDERS.get(kind, ()):
         try:
-            p = folder_paths.get_full_path(folder, name)
+            known = _listed(folder, name)
+            p = folder_paths.get_full_path(folder, known) if known else None
         except Exception:
             p = None
         if p and os.path.isfile(p):

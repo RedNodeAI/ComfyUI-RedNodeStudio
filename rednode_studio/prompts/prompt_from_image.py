@@ -15,6 +15,7 @@ Engine work is delegated to autoprompt.py, which already owns Ollama, QwenVL, Jo
 and WD14 and already releases the model on keep_alive=0.
 """
 
+from ..core.paths import safe_text as _safe_text
 import re
 
 SECTIONS = ["SUBJECT", "SURROUNDINGS", "LIGHT", "COLOUR", "MOOD"]
@@ -258,7 +259,7 @@ try:
         try:
             out = await asyncio.get_event_loop().run_in_executor(None, work)
         except Exception as exc:
-            return web.json_response({"error": str(exc)}, status=400)
+            return web.json_response({"error": _safe_text(exc)}, status=400)
         return web.json_response(out)
 except Exception:  # no server (tests, headless import)
     pass

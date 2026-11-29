@@ -14,6 +14,7 @@ Syntax supported:
 Weights ("5::opt") are accepted but treated as plain options in this version.
 """
 
+from ..core.paths import safe_text as _safe_text
 import fnmatch
 import glob
 import os
@@ -163,7 +164,8 @@ def resolve(text, seed=0, max_depth=50):
 
 # letters, digits, underscore, hyphen, and / for a folder. No dots, so nothing
 # can climb out of the folder with .. and nothing writes a name like ".gitignore"
-_NAME_RE = re.compile(r"^[A-Za-z0-9_\-]+(?:/[A-Za-z0-9_\-]+)*$")
+_NAME_RE = re.compile(r"[A-Za-z0-9_\-]+(?:/[A-Za-z0-9_\-]+)*")
+_NAME_MAX = 120
 
 
 def _write_root(make=False):
@@ -191,8 +193,9 @@ def clean_name(name):
     name = name.replace("\\", "/")
     # a leading slash is REFUSED rather than trimmed. Trimming it would turn
     # "/etc/passwd" into a subfolder quietly, which is safe and reads like the
-    # name was accepted as typed
-    if not _NAME_RE.match(name):
+    # name was accepted as typed. fullmatch, so a trailing newline does not pass
+    # as the end of the name, and a length a file system can always hold
+    if len(name) > _NAME_MAX or not _NAME_RE.fullmatch(name):
         raise ValueError("a wildcard name is letters, digits, _ or -, and / for a "
                          "folder. No spaces, no dots.")
     return name
@@ -316,8 +319,7 @@ try:
         # `names` is what the Prompt Box's dropdown has always read; `files` is
         # the editor's view of the same list and is additive, so an older panel
         # keeps working against a newer server.
-        return web.json_response({"names": wildcard_names(), "files": wildcard_list(),
-                                  "folder": _write_root()})
+        return web.json_response({"names": wildcard_names(), "files": wildcard_list()})
 
     @PromptServer.instance.routes.post("/rednode/wildcards")
     async def _rednode_post_wildcards(request):
@@ -339,12 +341,13 @@ try:
             elif action != "list":
                 return web.json_response({"error": "unknown action"}, status=400)
         except ValueError as e:
-            return web.json_response({"error": str(e)}, status=400)
+            return web.json_response({"error": _safe_text(e)}, status=400)
         except OSError as e:
-            return web.json_response({"error": "could not write it (%s)" % e}, status=500)
+            # the reason goes to the console: an OSError's text carries the full path on this computer
+            print("[RedNode Krea2] wildcard not written: %s" % e, flush=True)
+            return web.json_response({"error": "could not write it"}, status=500)
         refresh()
-        return web.json_response({"names": wildcard_names(), "files": wildcard_list(),
-                                  "folder": _write_root()})
+        return web.json_response({"names": wildcard_names(), "files": wildcard_list()})
 
 except Exception as e:  # server/aiohttp unavailable (standalone tests)
     print(f"[RedNode Krea2] wildcard HTTP route not registered: {e}", flush=True)

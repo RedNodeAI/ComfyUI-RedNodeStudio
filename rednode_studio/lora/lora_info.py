@@ -12,6 +12,7 @@ Nothing here runs unless you clicks ⓘ. No network call happens at import, on q
 or during sampling — this module only serves an HTTP route for the frontend.
 """
 
+from ..core.paths import safe_text as _safe_text
 import asyncio
 from ..core.overrides import env as _env
 import hashlib
@@ -23,7 +24,7 @@ import os
 import time
 
 import folder_paths
-from ..core.paths import PACK_ROOT
+from ..core.paths import PACK_ROOT, listed as _listed
 
 CIVITAI_BY_HASH = "https://civitai.com/api/v1/model-versions/by-hash/{}"
 CIVITAI_VERSION = "https://civitai.com/api/v1/model-versions/{}"
@@ -599,7 +600,9 @@ def search_url(lora_name):
 
 def lookup(lora_name, refresh=False):
     """name -> summary dict. Blocking (hashing + one HTTP call); call off the loop."""
-    path = folder_paths.get_full_path("loras", lora_name)
+    # only a file ComfyUI itself lists under loras is ever opened: the name is matched, not joined into a path
+    known = _listed("loras", lora_name)
+    path = folder_paths.get_full_path("loras", known) if known else None
     if not path:
         # not installed — the caller may still have provenance from the workflow
         return {"missing": True, "name": lora_name, "search_url": search_url(lora_name)}
@@ -643,19 +646,26 @@ try:
 
     @PromptServer.instance.routes.get("/rednode/lora_folders")
     async def _rednode_lora_folders(request):
+        # the folders are the download destinations: a build without the download has none to name
+        if not DOWNLOADS:
+            return web.json_response({"folders": [], "current": "", "can_download": False})
         return web.json_response({"folders": lora_folders(), "current": get_download_dir(),
                                   "can_download": DOWNLOADS})
 
     @PromptServer.instance.routes.post("/rednode/lora_folders")
     async def _rednode_set_lora_folder(request):
+        if not DOWNLOADS:
+            return web.json_response({"error": "not available in this build"}, status=404)
         try:
             path = (await request.json()).get("path", "")
         except Exception:
             return web.json_response({"error": "bad request body"}, status=400)
+        if not isinstance(path, str):
+            return web.json_response({"error": "bad request body"}, status=400)
         try:
             return web.json_response({"current": set_download_dir(path)})
         except ValueError as e:
-            return web.json_response({"error": str(e)}, status=400)
+            return web.json_response({"error": _safe_text(e)}, status=400)
 
     @PromptServer.instance.routes.get("/rednode/lora_types")
     async def _rednode_lora_types(request):
@@ -674,7 +684,9 @@ try:
             names = (await request.json()).get("names") or []
         except Exception:
             return web.json_response({"error": "bad request body"}, status=400)
-        names = [n for n in dict.fromkeys(names) if n and n != "None"][:64]
+        if not isinstance(names, list):
+            return web.json_response({"error": "bad request body"}, status=400)
+        names = [n for n in dict.fromkeys(x for x in names if isinstance(x, str)) if n and n != "None"][:64]
 
         def work():
             out = []
@@ -682,7 +694,9 @@ try:
                 try:
                     d = lookup(n)
                 except Exception as e:  # noqa: BLE001 — one bad file must not sink the batch
-                    d = {"error": str(e)}
+                    # the detail stays on the console: an error's text can carry a path on this computer
+                    print(f"[RedNode Krea2] LoRA check failed for {n}: {e}", flush=True)
+                    d = {"error": "could not be checked"}
                 out.append({
                     "name": n,
                     "found": bool(d.get("found")),
@@ -709,7 +723,11 @@ try:
             vid = None
         loop = asyncio.get_running_loop()
         # hashing is CPU/disk bound and files are large — keep it off the event loop
-        data = await loop.run_in_executor(None, lookup, name, refresh)
+        try:
+            data = await loop.run_in_executor(None, lookup, name, refresh)
+        except Exception as e:  # noqa: BLE001 — the detail stays on the console, not in the answer
+            print(f"[RedNode Krea2] LoRA info failed for {name}: {e}", flush=True)
+            return web.json_response({"error": "could not read that LoRA"}, status=500)
         if data.get("missing") and vid:
             known = await loop.run_in_executor(None, lookup_by_version, vid)
             known.update(missing=True, search_url=data.get("search_url"))

@@ -30,6 +30,7 @@ the loader could just as easily run after it. RedNode Free VRAM sidesteps that b
 IN the wire rather than beside it.
 """
 
+from ..core.paths import safe_text as _safe_text
 from ..control.switch import ANY
 
 
@@ -279,7 +280,7 @@ try:
         try:
             count, freed = free_models()
         except Exception as e:
-            return web.json_response({"error": str(e)}, status=500)
+            return web.json_response({"error": _safe_text(e)}, status=500)
         if count:
             print(f"[RedNode Krea2] renderer switched, freed {count} model(s), about "
                   f"{freed // (1024 * 1024)} MB", flush=True)

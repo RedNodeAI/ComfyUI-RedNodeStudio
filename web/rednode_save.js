@@ -863,8 +863,7 @@ function render(node) {
   copy.className = "rn-sv-btn";
   copy.style.cssText = "width:auto;padding:0 10px;flex:none";
   copy.textContent = "Copy Folder";
-  copy.title = "Copies the folder these settings save into, as a full path with the drive and the real location behind "
-    + "output's link. Paste it into Explorer's address bar.";
+  copy.title = "Copies the folder these settings save into, as its place under ComfyUI's output folder.";
   copy.onclick = async () => {
     const { folder } = previewPath(node._rnSaveCfg, true);
     try {

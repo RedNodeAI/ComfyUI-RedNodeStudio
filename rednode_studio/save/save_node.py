@@ -17,6 +17,7 @@ the portable copy.
 Nothing in here reads any file you already had. It writes.
 """
 
+from ..core.paths import safe_text as _safe_text
 import json
 from ..core.overrides import env as _env
 import os
@@ -253,7 +254,9 @@ def final_path(base_dir, folder, stem, cfg, ctx, ext=None):
     if mode == "time":
         stem = f"{stem}_{time.strftime('%H%M%S', time.localtime(ctx.get('when')))}"
     elif mode == "seed":
-        stem = f"{stem}_{ctx.get('seed') if ctx.get('seed') is not None else 'noseed'}"
+        # the seed comes in on an input, so it is cleaned like every other piece of the name before it reaches a path
+        seed_part = _slug(str(ctx.get("seed"))) if ctx.get("seed") is not None else ""
+        stem = f"{stem}_{seed_part or 'noseed'}"
     elif mode == "counter":
         n = 1
         used = re.compile(re.escape(stem) + r"_(\d+)" + re.escape(ext) + r"$", re.I)
@@ -1122,8 +1125,15 @@ def load_index():
     except (OSError, ValueError, TypeError):
         return []
     out = []
+    try:
+        out_dir = folder_paths.get_output_directory()
+    except Exception:
+        out_dir = None
     for row in rows:
         if isinstance(row, dict) and row.get("path"):
+            # the index is a file on disk: a row naming a file outside output is dropped, not trusted
+            if out_dir and not _inside(str(row["path"]), out_dir):
+                continue
             out.append({"path": str(row["path"]), "kept": bool(row.get("kept")),
                         "preset": row.get("preset"), "seed": row.get("seed"),
                         "when": row.get("when"), "run": str(row.get("run") or ""),
@@ -1186,11 +1196,50 @@ def _link_targets(root, depth=3):
 def _inside(path, root):
     """True when path sits inside root. Everything here is HTTP-reachable, so a climb
     out with .. is refused; a folder linked or junctioned into root counts as inside."""
-    if _under(os.path.abspath(path), os.path.abspath(root)):
+    try:
+        named = os.path.abspath(path)
+    except (TypeError, ValueError):
+        return False
+    if _under(named, os.path.abspath(root)):
         return True
+    # a network name is refused BEFORE links are followed: resolving \\host\share makes this computer call that
+    # host, and the answer could only ever be "outside"
+    if os.path.splitdrive(named)[0].startswith("\\\\"):
+        return False
     real = os.path.realpath(path)
     return any(_under(real, base)
                for base in [os.path.realpath(root)] + _link_targets(os.path.abspath(root)))
+
+
+def _public(path):
+    """A saved file as the browser knows it: its place under output ("drafts/2026-01-01/name.png"), never the
+    path on this computer. A row that somehow sits elsewhere gives its file name alone."""
+    try:
+        rel = os.path.relpath(path, folder_paths.get_output_directory())
+    except (ValueError, TypeError):         # another drive
+        return os.path.basename(str(path))
+    if rel == os.pardir or rel.startswith(os.pardir + os.sep):
+        return os.path.basename(str(path))
+    return rel.replace("\\", "/")
+
+
+def _private(path):
+    """The file a request means. The panel sends the place under output that _public gave it; an older panel
+    or a workflow saved before 1.8.1 sends a full path. Both are still proved inside output by the caller."""
+    path = str(path or "")
+    if not path:
+        return ""
+    if os.path.isabs(path) or os.path.splitdrive(path)[0]:
+        return path
+    return os.path.abspath(os.path.join(folder_paths.get_output_directory(),
+                                        *[p for p in path.replace("\\", "/").split("/") if p]))
+
+
+def _plain(err, what):
+    """A failure as the browser is told it: what failed, in fixed words. The system's own message carries the
+    full path on this computer, so it goes to the console instead."""
+    print(f"[RedNode Save] {what}: {err}", flush=True)
+    return what
 
 
 def rebuild_index(root=None, cap=None):
@@ -1285,11 +1334,17 @@ def move_saved(path, root="", to_keepers=True):
         raise ValueError("that file is gone")
     have, want = (DRAFTS, KEEPERS) if to_keepers else (KEEPERS, DRAFTS)
     parts = src.split(os.sep)
-    at = max((i for i, p in enumerate(parts[:-1]) if p.lower() == have), default=-1)
+    # only the levels BELOW output are looked at: a folder of the same name higher up (in the path ComfyUI
+    # itself is installed under) is not the split, and swapping it would move the file out of output
+    below = (len(os.path.abspath(out_dir).rstrip(os.sep).split(os.sep))
+             if _under(src, os.path.abspath(out_dir)) else 0)       # a linked folder's real path: every level
+    at = max((i for i, p in enumerate(parts[:-1]) if i >= below and p.lower() == have), default=-1)
     if at < 0:
         raise ValueError(f"that file is not in a {have} folder")
     parts[at] = want
     dest = os.sep.join(parts)
+    if not _inside(dest, out_dir):
+        raise ValueError("that move would leave the output folder")
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     stem, ext = os.path.splitext(dest)
     n = 2
@@ -1339,6 +1394,8 @@ def delete_saved(path):
     delete route is not something to leave lying around.
     """
     out_dir = folder_paths.get_output_directory()
+    if not _inside(path, out_dir):          # checked as named first: nothing is resolved for a refused name
+        raise ValueError("that file is outside the output folder")
     src = os.path.realpath(path)
     if not _inside(src, out_dir):
         raise ValueError("that file is outside the output folder")
@@ -1564,7 +1621,7 @@ class RedNodeSave:
             rel = os.path.relpath(path, out_dir).replace("\\", "/")
             results.append({"filename": os.path.basename(path),
                             "subfolder": os.path.dirname(rel), "type": "output",
-                            "rn_path": path, "rn_kept": bool(keep)})
+                            "rn_kept": bool(keep)})
             print(f"[RedNode Save] {'keeper' if keep else 'draft'}: {rel}", flush=True)
 
         return {"ui": {"images": results}, "result": (images,)}
@@ -1606,6 +1663,11 @@ def seed_from_prompt(prompt):
     return None
 
 
+try:                                        # personal installs only: local/ is never published
+    from ...local import output_path as _full_path
+except ImportError:
+    _full_path = None
+
 try:
     from server import PromptServer
     from aiohttp import web
@@ -1624,7 +1686,7 @@ try:
                 rel = os.path.relpath(path, root).replace("\\", "/")
             except ValueError:
                 rel = os.path.basename(path)
-            out.append({"path": path, "name": os.path.basename(path),
+            out.append({"path": _public(path), "name": os.path.basename(path),
                         "subfolder": os.path.dirname(rel),
                         "kept": bool(e.get("kept")), "preset": e.get("preset"),
                         "seed": e.get("seed"), "when": e.get("when"),
@@ -1683,19 +1745,19 @@ try:
         try:
             shutil.copy2(src, path)
         except OSError as e:
-            return web.json_response({"error": str(e)}, status=500)
+            return web.json_response({"error": _plain(e, "could not copy the picture")}, status=500)
         remember({"path": path, "kept": True, "preset": "paint",
                   "seed": None, "when": ctx["when"],
                   "run": str(body.get("prompt_id") or ""), "index": 0})
         rel = os.path.relpath(path, out_dir).replace("\\", "/")
         print(f"[RedNode Save] keeper (from the result pane): {rel}", flush=True)
-        return web.json_response({"path": path, "rel": rel})
+        return web.json_response({"path": rel, "rel": rel})
 
     @PromptServer.instance.routes.get("/rednode/output_path")
     async def _rednode_output_path(request):
-        """The folder a save lands in as the file system knows it: output's real location (a junction resolved, the
-        drive included) plus the folder, for the panel's Copy Folder button. A climb above output is refused; a
-        folder not made yet is given as it will be."""
+        """The folder a save lands in, for the panel's Copy Folder button: its place under output
+        ("output/drafts/2026-01-01"). The path on this computer is not given out: this answers anyone who can
+        reach the server. A climb above output is refused; a folder not made yet is given as it will be."""
         rel = str(request.query.get("folder") or "").replace("\\", "/").strip("/")
         out_dir = os.path.abspath(folder_paths.get_output_directory())
         joined = os.path.normpath(os.path.join(out_dir, *[part for part in rel.split("/") if part]))
@@ -1705,14 +1767,15 @@ try:
             under = False
         if not under:
             return web.json_response({"error": "Not under output."}, status=400)
-        head, tail = joined, []
-        while head and not os.path.exists(head):
-            head, last = os.path.split(head)
-            if not last:
-                break
-            tail.insert(0, last)
-        real = os.path.join(os.path.realpath(head), *tail) if head else joined
-        return web.json_response({"path": real, "exists": os.path.isdir(joined)})
+        shown = os.path.relpath(joined, out_dir).replace("\\", "/")
+        shown = "output" if shown == "." else "output/" + shown
+        full = False
+        if _full_path is not None:          # a personal install's own switch: the real location, drive included
+            try:
+                shown, full = str(_full_path.resolve(joined)), True
+            except Exception as e:
+                print(f"[RedNode Save] local output_path hook failed: {e}", flush=True)
+        return web.json_response({"path": shown, "exists": os.path.isdir(joined), "full": full})
 
     @PromptServer.instance.routes.get("/rednode/save_folders")
     async def _rednode_save_folders(request):
@@ -1754,9 +1817,9 @@ try:
             else:
                 save_preset(str(data.get("name") or ""), data.get("config") or {})
         except ValueError as e:
-            return web.json_response({"error": str(e)}, status=400)
+            return web.json_response({"error": _safe_text(e)}, status=400)
         except OSError as e:
-            return web.json_response({"error": f"could not write it: {e}"}, status=500)
+            return web.json_response({"error": _plain(e, "could not write the preset")}, status=500)
         return web.json_response({"builtin": BUILTIN_PRESETS, "presets": load_presets()})
 
     @PromptServer.instance.routes.post("/rednode/civitai_text")
@@ -1773,7 +1836,7 @@ try:
             out = await asyncio.get_event_loop().run_in_executor(
                 None, civitai_meta.civitai_text, data)
         except Exception as e:
-            return web.json_response({"error": str(e)}, status=400)
+            return web.json_response({"error": _plain(e, "could not build the Civitai text")}, status=400)
         return web.json_response(out)
 
     @PromptServer.instance.routes.post("/rednode/title")
@@ -1783,7 +1846,7 @@ try:
             data = await request.json()
         except Exception:
             data = {}
-        path = str(data.get("path") or "")
+        path = _private(data.get("path"))
         if not path:
             entry = find_saved(data.get("prompt_id") or "", data.get("index") or 0)
             path = entry["path"] if entry else ""
@@ -1799,11 +1862,11 @@ try:
             title = await asyncio.get_event_loop().run_in_executor(
                 None, make_title, path, str(data.get("model") or ""))
         except ValueError as e:
-            return web.json_response({"error": str(e)}, status=400)
+            return web.json_response({"error": _safe_text(e)}, status=400)
         except Exception as e:
-            return web.json_response({"error": f"could not name it ({e})"}, status=500)
+            return web.json_response({"error": _plain(e, "could not name it")}, status=500)
         print(f"[RedNode Save] titled {os.path.basename(path)}: {title}", flush=True)
-        return web.json_response({"title": title, "path": path})
+        return web.json_response({"title": title, "path": _public(path)})
 
     @PromptServer.instance.routes.get("/rednode/prompt_for")
     async def _rednode_prompt_for(request):
@@ -1835,7 +1898,7 @@ try:
             rel = os.path.relpath(entry["path"], out_root).replace("\\", "/")
         except ValueError:
             rel = os.path.basename(entry["path"])
-        return web.json_response({"found": True, "path": entry["path"],
+        return web.json_response({"found": True, "path": _public(entry["path"]),
                                   "name": os.path.basename(entry["path"]),
                                   "subfolder": os.path.dirname(rel),
                                   "title": TITLES.get(os.path.realpath(entry["path"]), ""),
@@ -1873,7 +1936,7 @@ try:
             rows = rebuild_index()
         except OSError as e:
             return web.json_response(
-                {"error": f"could not read the output folder ({e})"}, status=500)
+                {"error": _plain(e, "could not read the output folder")}, status=500)
         linked = sum(1 for r in rows if r.get("run"))
         print(f"[RedNode Save] rebuilt the saved list from the output folder: "
               f"{len(rows)} images, {linked} with a run id. Nothing was written or "
@@ -1886,7 +1949,7 @@ try:
             data = await request.json()
         except Exception:
             data = {}
-        path = str(data.get("path") or "")
+        path = _private(data.get("path"))
         if not path:
             return web.json_response({"error": "no file given"}, status=400)
         try:
@@ -1897,13 +1960,13 @@ try:
             keep = data.get("keep", True)
             dest = move_saved(path, str(data.get("root") or ""), to_keepers=bool(keep))
         except ValueError as e:
-            return web.json_response({"error": str(e)}, status=400)
+            return web.json_response({"error": _safe_text(e)}, status=400)
         except OSError as e:
-            return web.json_response({"error": f"could not move it: {e}"}, status=500)
-        rel = os.path.relpath(dest, folder_paths.get_output_directory()).replace("\\", "/")
+            return web.json_response({"error": _plain(e, "could not move it")}, status=500)
+        rel = _public(dest)
         print(f"[RedNode Save] moved to {'keepers' if data.get('keep', True) else 'drafts'}"
               f": {rel}", flush=True)
-        return web.json_response({"path": dest, "relative": rel})
+        return web.json_response({"path": rel, "relative": rel})
 
 except Exception as e:  # server/aiohttp unavailable (e.g. standalone tests)
     print(f"[RedNode Krea2] save HTTP routes not registered: {e}", flush=True)
