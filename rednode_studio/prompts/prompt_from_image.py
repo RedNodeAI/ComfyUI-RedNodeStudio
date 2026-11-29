@@ -15,7 +15,10 @@ Engine work is delegated to autoprompt.py, which already owns Ollama, QwenVL, Jo
 and WD14 and already releases the model on keep_alive=0.
 """
 
-from ..core.paths import safe_text as _safe_text
+try:
+    from ..core.paths import safe_text as _safe_text
+except ImportError:      # loaded by file path with no package around it: nothing is sent anywhere then
+    _safe_text = str
 import re
 
 SECTIONS = ["SUBJECT", "SURROUNDINGS", "LIGHT", "COLOUR", "MOOD"]
